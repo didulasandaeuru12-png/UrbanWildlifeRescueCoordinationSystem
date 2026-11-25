@@ -29,6 +29,11 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.StandardCopyOption;
 
 public class FileManager {
     private static final List<String> INCIDENT_HEADERS = List.of(
@@ -59,6 +64,8 @@ public class FileManager {
             "status",
             "members"
     );
+    private static final ConcurrentMap<Path, ReentrantLock> FILE_LOCKS =
+            new ConcurrentHashMap<>();
 
     private final Path dataDirectory;
     private final Map<String, RescueTeam> loadedTeams = new LinkedHashMap<>();
@@ -149,6 +156,107 @@ public class FileManager {
             }
         }
         return Collections.unmodifiableList(new ArrayList<>(incidents.values()));
+    }
+
+    public void saveIncident(RescueIncident incident) {
+        saveIncident(dataDirectory.resolve("incidents.csv"), incident);
+    }
+
+    public synchronized void saveIncident(
+            Path csvPath,
+            RescueIncident incident
+    ) {
+        validateIncidentForSaving(incident);
+        cacheAssignedTeam(incident);
+        Path normalizedPath = normalizePath(csvPath);
+        ReentrantLock lock = lockFor(normalizedPath);
+        lock.lock();
+        try {
+            List<RescueIncident> existing = readIncidentsForWriting(normalizedPath);
+            for (RescueIncident savedIncident : existing) {
+                if (savedIncident.getIncidentId().equals(incident.getIncidentId())) {
+                    throw new DuplicateIncidentException(
+                            "Incident '" + incident.getIncidentId()
+                                    + "' is already saved in " + normalizedPath + "."
+                    );
+                }
+            }
+            existing.add(incident);
+            writeIncidentsAtomically(normalizedPath, existing);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void updateIncident(RescueIncident incident) {
+        updateIncident(dataDirectory.resolve("incidents.csv"), incident);
+    }
+
+    public synchronized void updateIncident(
+            Path csvPath,
+            RescueIncident incident
+    ) {
+        validateIncidentForSaving(incident);
+        cacheAssignedTeam(incident);
+        Path normalizedPath = normalizePath(csvPath);
+        ReentrantLock lock = lockFor(normalizedPath);
+        lock.lock();
+        try {
+            List<RescueIncident> existing = readIncidentsForWriting(normalizedPath);
+            int matchIndex = -1;
+            for (int index = 0; index < existing.size(); index++) {
+                if (existing.get(index).getIncidentId()
+                        .equals(incident.getIncidentId())) {
+                    if (matchIndex >= 0) {
+                        throw new DuplicateIncidentException(
+                                "Duplicate incident ID '" + incident.getIncidentId()
+                                        + "' already exists in " + normalizedPath + "."
+                        );
+                    }
+                    matchIndex = index;
+                }
+            }
+            if (matchIndex < 0) {
+                throw new InvalidCsvDataException(
+                        "Cannot update incident '" + incident.getIncidentId()
+                                + "' because it is not present in " + normalizedPath + "."
+                );
+            }
+            existing.set(matchIndex, incident);
+            writeIncidentsAtomically(normalizedPath, existing);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void saveTeamAssignment(RescueIncident incident) {
+        saveTeamAssignment(dataDirectory.resolve("incidents.csv"), incident);
+    }
+
+    public void saveTeamAssignment(
+            Path csvPath,
+            RescueIncident incident
+    ) {
+        if (incident == null || incident.getAssignedTeam() == null) {
+            throw new IllegalArgumentException(
+                    "A rescue team must be assigned before saving the assignment."
+            );
+        }
+        if (incident.getStatus() != IncidentStatus.ASSIGNED
+                && incident.getStatus() != IncidentStatus.IN_PROGRESS) {
+            throw new IllegalArgumentException(
+                    "Team assignments can only be saved for assigned or in-progress incidents."
+            );
+        }
+        updateIncident(csvPath, incident);
+    }
+
+    public void saveIncidentStatus(RescueIncident incident) {
+        saveIncidentStatus(dataDirectory.resolve("incidents.csv"), incident);
+    }
+
+    public void saveIncidentStatus(Path csvPath, RescueIncident incident) {
+        updateIncident(csvPath, incident);
     }
 
     public List<RescueTeam> loadTeams() {
@@ -509,6 +617,153 @@ public class FileManager {
                 "Invalid CSV record at line " + lineNumber + ": " + message + ".",
                 cause
         );
+    }
+
+    private List<RescueIncident> readIncidentsForWriting(Path csvPath) {
+        try {
+            if (!Files.exists(csvPath) || Files.size(csvPath) == 0) {
+                return new ArrayList<>();
+            }
+        } catch (IOException exception) {
+            throw new FileOperationException(
+                    "Could not inspect CSV file: " + csvPath, exception);
+        }
+        return new ArrayList<>(loadIncidents(csvPath));
+    }
+
+    private void validateIncidentForSaving(RescueIncident incident) {
+        if (incident == null) {
+            throw new IllegalArgumentException("Incident cannot be null.");
+        }
+        if (!incident.validateIncident()) {
+            throw new InvalidCsvDataException(
+                    "Cannot save an incomplete or invalid incident."
+            );
+        }
+        incidentValidator.validateReport(
+                incident.getAnimal(),
+                incident.getLocation(),
+                incident.getAnimalCount(),
+                incident.hasImmediateDanger(),
+                incident.getSpecialRequirements(),
+                incident.getReporterContact(),
+                incident.getPriority()
+        );
+    }
+
+    private void cacheAssignedTeam(RescueIncident incident) {
+        if (incident.getAssignedTeam() != null) {
+            loadedTeams.put(
+                    incident.getAssignedTeam().getTeamId(),
+                    incident.getAssignedTeam()
+            );
+        }
+    }
+
+    private void writeIncidentsAtomically(
+            Path csvPath,
+            List<RescueIncident> incidents
+    ) {
+        Path parent = csvPath.getParent();
+        Path temporaryFile = null;
+        try {
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            temporaryFile = Files.createTempFile(
+                    parent,
+                    csvPath.getFileName().toString(),
+                    ".tmp"
+            );
+
+            List<String> lines = new ArrayList<>();
+            lines.add(String.join(",", INCIDENT_HEADERS));
+            for (RescueIncident incident : incidents) {
+                lines.add(serializeIncident(incident));
+            }
+            Files.write(temporaryFile, lines, StandardCharsets.UTF_8);
+            try {
+                Files.move(
+                        temporaryFile,
+                        csvPath,
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING
+                );
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(
+                        temporaryFile,
+                        csvPath,
+                        StandardCopyOption.REPLACE_EXISTING
+                );
+            }
+        } catch (IOException exception) {
+            throw new FileOperationException(
+                    "Could not write CSV file: " + csvPath, exception);
+        } finally {
+            if (temporaryFile != null) {
+                try {
+                    Files.deleteIfExists(temporaryFile);
+                } catch (IOException exception) {
+                    throw new FileOperationException(
+                            "Could not remove temporary CSV file: "
+                                    + temporaryFile,
+                            exception
+                    );
+                }
+            }
+        }
+    }
+
+    private static String serializeIncident(RescueIncident incident) {
+        Animal animal = incident.getAnimal();
+        List<String> fields = Arrays.asList(
+                incident.getIncidentId(),
+                animal.getAnimalId(),
+                animal.getAnimalType(),
+                animal.getSpecies(),
+                Integer.toString(animal.getAge()),
+                incident.getAnimalCondition().name(),
+                incident.getLocation(),
+                Integer.toString(incident.getAnimalCount()),
+                Boolean.toString(incident.hasImmediateDanger()),
+                incident.getSpecialRequirements(),
+                incident.getReporterContact(),
+                incident.getPriority().name(),
+                incident.getStatus().name(),
+                incident.getAssignedTeam() == null
+                        ? ""
+                        : incident.getAssignedTeam().getTeamId()
+        );
+
+        List<String> escapedFields = new ArrayList<>(fields.size());
+        for (String field : fields) {
+            escapedFields.add(escapeCsvValue(field));
+        }
+        return String.join(",", escapedFields);
+    }
+
+    private static String escapeCsvValue(String value) {
+        if (value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) {
+            throw new IllegalArgumentException(
+                    "CSV fields cannot contain line breaks."
+            );
+        }
+        if (value.contains(",") || value.contains("\"")
+                || !value.equals(value.trim())) {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
+    }
+
+    private static Path normalizePath(Path csvPath) {
+        if (csvPath == null) {
+            throw new IllegalArgumentException("CSV path cannot be null.");
+        }
+        return csvPath.toAbsolutePath().normalize();
+    }
+
+    private static ReentrantLock lockFor(Path csvPath) {
+        return FILE_LOCKS.computeIfAbsent(csvPath, ignored -> new ReentrantLock());
     }
 
     @FunctionalInterface

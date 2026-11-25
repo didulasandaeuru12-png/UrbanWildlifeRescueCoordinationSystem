@@ -6,6 +6,7 @@ import main.exception.InvalidCsvDataException;
 import main.model.AnimalCondition;
 import main.model.IncidentStatus;
 import main.model.Priority;
+import main.model.Bird;
 import main.model.RescueIncident;
 import main.model.RescueTeam;
 import main.model.TeamStatus;
@@ -173,6 +174,106 @@ class FileManagerTest {
         assertThrows(
                 InvalidCsvDataException.class,
                 () -> fileManager.loadTeams(emptyCsv)
+        );
+    }
+
+    @Test
+    void savesNewIncidentsWithoutOverwritingExistingRecords() throws IOException {
+        FileManager fileManager = new FileManager(temporaryDirectory);
+        Path incidentsCsv = temporaryDirectory.resolve("incidents.csv");
+
+        RescueIncident first = createIncident("I-SAVE-1", "Colombo, 07");
+        RescueIncident second = createIncident("I-SAVE-2", "Galle");
+        fileManager.saveIncident(incidentsCsv, first);
+        fileManager.saveIncident(incidentsCsv, second);
+
+        FileManager restartedFileManager = new FileManager(temporaryDirectory);
+        List<RescueIncident> loaded =
+                restartedFileManager.loadIncidents(incidentsCsv);
+
+        assertEquals(2, loaded.size());
+        assertEquals("Colombo, 07", loaded.get(0).getLocation());
+        assertEquals(first, loaded.get(0));
+        assertEquals(second, loaded.get(1));
+        assertThrows(
+                DuplicateIncidentException.class,
+                () -> fileManager.saveIncident(incidentsCsv, first)
+        );
+        assertEquals(2, restartedFileManager.loadIncidents(incidentsCsv).size());
+    }
+
+    @Test
+    void persistsAssignmentAndStatusAcrossFileManagerRestart() throws IOException {
+        Path teamsCsv = temporaryDirectory.resolve("teams.csv");
+        Files.write(
+                teamsCsv,
+                List.of(TEAM_HEADER,
+                        "T-001,Rescue Team,Bird,climbing,,2,0,Available,")
+        );
+        Path incidentsCsv = temporaryDirectory.resolve("incidents.csv");
+
+        FileManager fileManager = new FileManager(temporaryDirectory);
+        RescueTeam team = fileManager.loadTeams(teamsCsv).get(0);
+        RescueIncident incident = createIncident("I-PERSIST", "Colombo");
+        fileManager.saveIncident(incidentsCsv, incident);
+
+        incident.assignTeam(team);
+        fileManager.saveTeamAssignment(incidentsCsv, incident);
+        incident.updateStatus(IncidentStatus.IN_PROGRESS);
+        fileManager.saveIncidentStatus(incidentsCsv, incident);
+
+        FileManager restartedFileManager = new FileManager(temporaryDirectory);
+        List<RescueTeam> reloadedTeams =
+                restartedFileManager.loadTeams(teamsCsv);
+        RescueIncident reloadedIncident =
+                restartedFileManager.loadIncidents(incidentsCsv).get(0);
+
+        assertEquals(IncidentStatus.IN_PROGRESS, reloadedIncident.getStatus());
+        assertEquals("T-001", reloadedIncident.getAssignedTeam().getTeamId());
+        assertEquals(reloadedTeams.get(0), reloadedIncident.getAssignedTeam());
+    }
+
+    @Test
+    void rejectsUpdateForUnknownIncidentAndAssignmentWithoutTeam() throws IOException {
+        FileManager fileManager = new FileManager(temporaryDirectory);
+        Path incidentsCsv = temporaryDirectory.resolve("incidents.csv");
+        RescueIncident incident = createIncident("I-UNKNOWN", "Colombo");
+
+        assertThrows(
+                InvalidCsvDataException.class,
+                () -> fileManager.updateIncident(incidentsCsv, incident)
+        );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> fileManager.saveTeamAssignment(incident)
+        );
+    }
+
+    @Test
+    void reportsWriteFailures() throws IOException {
+        Path blockingFile = temporaryDirectory.resolve("not-a-directory");
+        Files.writeString(blockingFile, "block");
+        FileManager fileManager = new FileManager(temporaryDirectory);
+
+        assertThrows(
+                FileOperationException.class,
+                () -> fileManager.saveIncident(
+                        blockingFile.resolve("incidents.csv"),
+                        createIncident("I-WRITE-FAIL", "Colombo")
+                )
+        );
+    }
+
+    private RescueIncident createIncident(String id, String location) {
+        return new RescueIncident(
+                id,
+                new Bird("A-" + id, "Hornbill", 2, AnimalCondition.INJURED),
+                location,
+                1,
+                false,
+                "Climbing equipment",
+                "+94771234567",
+                Priority.HIGH
         );
     }
 }
