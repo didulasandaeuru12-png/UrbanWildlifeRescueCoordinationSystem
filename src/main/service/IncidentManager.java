@@ -15,10 +15,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Collection;
 
 public class IncidentManager {
     private final Map<String, RescueIncident> incidents = new LinkedHashMap<>();
     private final IncidentValidator incidentValidator = new IncidentValidator();
+    private final TeamMatcher teamMatcher = new TeamMatcher();
     private long nextIncidentNumber = 1;
 
     public RescueIncident createIncident(
@@ -224,27 +226,65 @@ public class IncidentManager {
         }
 
         RescueIncident incident = getIncident(incidentId);
-        if (!team.canAcceptIncident()) {
+        if (incident.getStatus() != IncidentStatus.PENDING_ASSIGNMENT
+                || incident.getAssignedTeam() != null) {
             throw new IllegalStateException(
-                    "Rescue team '" + team.getTeamId()
-                            + "' is unavailable or at capacity."
+                    "Only an unassigned pending incident can be assigned."
             );
         }
 
-        if (!team.assignIncident()) {
+        if (!teamMatcher.findSuitableTeams(incident, List.of(team)).contains(team)) {
             throw new IllegalStateException(
-                    "Rescue team could not accept the incident."
+                    "Team '" + team.getTeamId()
+                            + "' is not suitable or cannot accept this incident."
             );
         }
 
-        try {
-            incident.assignTeam(team);
-        } catch (RuntimeException exception) {
-            team.completeIncident();
-            throw exception;
+        synchronized (team) {
+            int previousWorkload = team.getCurrentWorkload();
+            main.model.TeamStatus previousTeamStatus = team.getTeamStatus();
+            try {
+                if (!team.assignIncident()) {
+                    throw new IllegalStateException(
+                            "Team '" + team.getTeamId()
+                                    + "' became unavailable before assignment."
+                    );
+                }
+                incident.assignTeam(team);
+                validateIncident(incident);
+                return incident;
+            } catch (RuntimeException exception) {
+                if (team.equals(incident.getAssignedTeam())) {
+                    incident.clearAssignedTeam();
+                }
+                team.setCurrentWorkload(previousWorkload);
+                team.setTeamStatus(previousTeamStatus);
+                throw exception;
+            }
         }
-        validateIncident(incident);
-        return incident;
+    }
+
+    public synchronized Optional<RescueTeam> assignBestSuitableTeam(
+            String incidentId,
+            Collection<RescueTeam> availableTeams
+    ) {
+        RescueIncident incident = getIncident(incidentId);
+        if (incident.getStatus() != IncidentStatus.PENDING_ASSIGNMENT
+                || incident.getAssignedTeam() != null) {
+            throw new IllegalStateException(
+                    "Only an unassigned pending incident can be assigned."
+            );
+        }
+
+        List<RescueTeam> suitableTeams =
+                teamMatcher.findSuitableTeams(incident, availableTeams);
+        if (suitableTeams.isEmpty()) {
+            return Optional.empty();
+        }
+
+        RescueTeam selectedTeam = suitableTeams.get(0);
+        assignTeam(incidentId, selectedTeam);
+        return Optional.of(selectedTeam);
     }
 
     public synchronized boolean removeIncident(String incidentId) {
