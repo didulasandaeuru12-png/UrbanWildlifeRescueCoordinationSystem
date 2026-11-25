@@ -10,6 +10,7 @@ import main.model.RescueTeam;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,6 +134,17 @@ public class IncidentManager {
         return Collections.unmodifiableList(
                 new ArrayList<>(incidents.values())
         );
+    }
+
+    public synchronized List<RescueIncident> getIncidentsByPriority() {
+        List<RescueIncident> sortedIncidents =
+                new ArrayList<>(incidents.values());
+        sortedIncidents.sort(
+                Comparator.comparingInt(
+                        incident -> incident.getPriority().ordinal()
+                )
+        );
+        return Collections.unmodifiableList(sortedIncidents);
     }
 
     public synchronized RescueIncident updateIncident(

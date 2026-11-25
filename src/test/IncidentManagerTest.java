@@ -112,6 +112,56 @@ class IncidentManagerTest {
     }
 
     @Test
+    void sortsIncidentsByPriorityAndKeepsEqualPrioritiesInInsertionOrder() {
+        IncidentManager manager = new IncidentManager();
+        RescueIncident highFirst = createIncident(
+                manager, "I-HIGH-1", Priority.HIGH);
+        RescueIncident low = createIncident(
+                manager, "I-LOW", Priority.LOW);
+        RescueIncident critical = createIncident(
+                manager, "I-CRITICAL", Priority.CRITICAL);
+        RescueIncident highSecond = createIncident(
+                manager, "I-HIGH-2", Priority.HIGH);
+        RescueIncident medium = createIncident(
+                manager, "I-MEDIUM", Priority.MEDIUM);
+
+        List<RescueIncident> sorted = manager.getIncidentsByPriority();
+
+        assertEquals(
+                List.of(critical, highFirst, highSecond, medium, low),
+                sorted
+        );
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> sorted.clear()
+        );
+    }
+
+    @Test
+    void sortedIncidentViewReflectsPriorityUpdates() {
+        IncidentManager manager = new IncidentManager();
+        RescueIncident incident = createIncident(
+                manager, "I-CHANGE", Priority.LOW);
+        RescueIncident otherIncident = createIncident(
+                manager, "I-OTHER", Priority.MEDIUM);
+
+        manager.updateIncident(
+                incident.getIncidentId(),
+                "Updated location",
+                1,
+                false,
+                "",
+                "+94770000000",
+                Priority.CRITICAL
+        );
+
+        assertEquals(
+                List.of(incident, otherIncident),
+                manager.getIncidentsByPriority()
+        );
+    }
+
+    @Test
     void validatesIncidentCreation() {
         IncidentManager manager = new IncidentManager();
 
@@ -262,4 +312,20 @@ class IncidentManagerTest {
         );
     }
 
+    private RescueIncident createIncident(
+            IncidentManager manager,
+            String incidentId,
+            Priority priority
+    ) {
+        return manager.createIncident(
+                incidentId,
+                createBird(),
+                "Colombo",
+                1,
+                false,
+                "",
+                "+94770000000",
+                priority
+        );
+    }
 }
