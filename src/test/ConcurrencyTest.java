@@ -5,8 +5,11 @@ import main.model.AnimalCondition;
 import main.model.Bird;
 import main.model.Priority;
 import main.model.RescueIncident;
+import main.model.RescueTeam;
+import main.model.TeamStatus;
 import main.service.IncidentManager;
 import main.service.PriorityCalculator;
+import main.service.TeamMatcher;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -139,6 +142,112 @@ class ConcurrencyTest {
         }
     }
 
+    @Test
+    void calculatesPrioritiesForMultipleIncidentsConcurrently() throws Exception {
+        IncidentManager manager = new IncidentManager();
+        RescueIncident first = createIncident(manager, "I-PRIORITY-1", true);
+        RescueIncident second = createIncident(manager, "I-PRIORITY-2", false);
+        CountDownLatch workersStarted = new CountDownLatch(2);
+        PriorityCalculator calculator = new PriorityCalculator() {
+            @Override
+            public Priority calculatePriority(RescueIncident incident) {
+                waitForOtherWorker(workersStarted);
+                return super.calculatePriority(incident);
+            }
+        };
+
+        try (IncidentProcessor processor =
+                     new IncidentProcessor(manager, calculator, 2)) {
+            List<Future<RescueIncident>> futures =
+                    processor.calculatePriorities(List.of(first, second));
+
+            assertEquals(first, futures.get(0).get(5, TimeUnit.SECONDS));
+            assertEquals(second, futures.get(1).get(5, TimeUnit.SECONDS));
+            assertEquals(Priority.CRITICAL, first.getPriority());
+            assertEquals(Priority.MEDIUM, second.getPriority());
+        }
+    }
+
+    @Test
+    void searchesTeamsForMultiplePendingIncidentsConcurrently() throws Exception {
+        IncidentManager manager = new IncidentManager();
+        RescueIncident first = createIncident(manager, "I-TEAM-1", false);
+        RescueIncident second = createIncident(manager, "I-TEAM-2", false);
+        RescueTeam team = new RescueTeam(
+                "T-SEARCH",
+                "Bird rescue team",
+                TeamStatus.AVAILABLE,
+                3
+        );
+        team.addSupportedAnimalCategory("Bird");
+        CountDownLatch searchesStarted = new CountDownLatch(2);
+        TeamMatcher blockingMatcher = new TeamMatcher() {
+            @Override
+            public List<RescueTeam> findSuitableTeams(
+                    RescueIncident incident,
+                    java.util.Collection<RescueTeam> teams
+            ) {
+                waitForOtherWorker(searchesStarted);
+                return super.findSuitableTeams(incident, teams);
+            }
+        };
+
+        try (IncidentProcessor processor = new IncidentProcessor(
+                manager,
+                new PriorityCalculator(),
+                blockingMatcher,
+                2
+        )) {
+            List<Future<IncidentProcessor.TeamSearchResult>> futures =
+                    processor.searchSuitableTeams(
+                            List.of(first, second),
+                            List.of(team)
+                    );
+
+            IncidentProcessor.TeamSearchResult firstResult =
+                    futures.get(0).get(5, TimeUnit.SECONDS);
+            IncidentProcessor.TeamSearchResult secondResult =
+                    futures.get(1).get(5, TimeUnit.SECONDS);
+
+            assertEquals("I-TEAM-1", firstResult.getIncidentId());
+            assertEquals("I-TEAM-2", secondResult.getIncidentId());
+            assertEquals(List.of(team), firstResult.getSuitableTeams());
+            assertEquals(List.of(team), secondResult.getSuitableTeams());
+        }
+    }
+
+    @Test
+    void reportsBackgroundTeamSearchFailuresThroughFuture() throws Exception {
+        IncidentManager manager = new IncidentManager();
+        RescueIncident pending = createIncident(manager, "I-TEAM-FAIL", false);
+        TeamMatcher failingMatcher = new TeamMatcher() {
+            @Override
+            public List<RescueTeam> findSuitableTeams(
+                    RescueIncident incident,
+                    java.util.Collection<RescueTeam> teams
+            ) {
+                throw new IllegalStateException("Matching failed.");
+            }
+        };
+
+        try (IncidentProcessor processor = new IncidentProcessor(
+                manager,
+                new PriorityCalculator(),
+                failingMatcher,
+                1
+        )) {
+            Future<IncidentProcessor.TeamSearchResult> future =
+                    processor.searchSuitableTeams(List.of(pending), List.of())
+                            .get(0);
+
+            ExecutionException failure = assertThrows(
+                    ExecutionException.class,
+                    future::get
+            );
+            assertTrue(failure.getCause() instanceof IllegalStateException);
+        }
+    }
+
     private static IncidentProcessor.IncomingReport report(
             String animalId,
             String location,
@@ -157,5 +266,41 @@ class ConcurrencyTest {
                 "",
                 "+94770000000"
         );
+    }
+
+    private static RescueIncident createIncident(
+            IncidentManager manager,
+            String incidentId,
+            boolean immediateDanger
+    ) {
+        return manager.createIncident(
+                incidentId,
+                new Bird(
+                        "A-" + incidentId,
+                        "Hornbill",
+                        2,
+                        AnimalCondition.INJURED
+                ),
+                "Colombo",
+                1,
+                immediateDanger,
+                "",
+                "+94770000000",
+                Priority.LOW
+        );
+    }
+
+    private static void waitForOtherWorker(CountDownLatch workersStarted) {
+        workersStarted.countDown();
+        try {
+            if (!workersStarted.await(3, TimeUnit.SECONDS)) {
+                throw new IllegalStateException(
+                        "Tasks did not execute concurrently.");
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(
+                    "Background task was interrupted.", exception);
+        }
     }
 }

@@ -27,13 +27,15 @@ public class TeamMatcher {
             if (team == null) {
                 continue;
             }
-            try {
-                validateTeamForIncident(incident, team);
-                matches.add(team);
-            } catch (InvalidTeamException
-                     | MissingEquipmentException
-                     | TeamUnavailableException exception) {
-                // Ineligible teams are omitted from the recommended match list.
+            synchronized (team) {
+                try {
+                    validateTeamForIncident(incident, team);
+                    matches.add(team);
+                } catch (InvalidTeamException
+                         | MissingEquipmentException
+                         | TeamUnavailableException exception) {
+                    // Ineligible teams are omitted from the recommended match list.
+                }
             }
         }
 
@@ -224,10 +226,12 @@ public class TeamMatcher {
             String requirement
     ) {
         for (Equipment equipment : team.getAvailableEquipment()) {
-            if (equipment.isAvailable()
-                    && (matchesCapability(equipment.getName(), requirement)
-                    || matchesCapability(equipment.getUsage(), requirement))) {
-                return true;
+            synchronized (equipment) {
+                if (equipment.isAvailable()
+                        && (matchesCapability(equipment.getName(), requirement)
+                        || matchesCapability(equipment.getUsage(), requirement))) {
+                    return true;
+                }
             }
         }
         return false;

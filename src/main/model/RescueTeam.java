@@ -39,7 +39,7 @@ public class RescueTeam {
         this(teamId, teamName, TeamStatus.AVAILABLE, maximumSimultaneousIncidents);
     }
 
-    public boolean validateTeam() {
+    public synchronized boolean validateTeam() {
         if (teamId == null || teamId.trim().isEmpty()
                 || teamName == null || teamName.trim().isEmpty()
                 || teamStatus == null
@@ -63,16 +63,16 @@ public class RescueTeam {
         return true;
     }
 
-    public boolean isAvailable() {
+    public synchronized boolean isAvailable() {
         return teamStatus != TeamStatus.UNAVAILABLE
                 && currentWorkload < maximumSimultaneousIncidents;
     }
 
-    public boolean canAcceptIncident() {
+    public synchronized boolean canAcceptIncident() {
         return isAvailable();
     }
 
-    public boolean addTeamMember(RescueTeamMember member) {
+    public synchronized boolean addTeamMember(RescueTeamMember member) {
         if (member == null) {
             throw new IllegalArgumentException("Team member cannot be null.");
         }
@@ -82,16 +82,16 @@ public class RescueTeam {
         return teamMembers.add(member);
     }
 
-    public boolean removeTeamMember(RescueTeamMember member) {
+    public synchronized boolean removeTeamMember(RescueTeamMember member) {
         return member != null && teamMembers.remove(member);
     }
 
-    public boolean addSupportedAnimalCategory(String category) {
+    public synchronized boolean addSupportedAnimalCategory(String category) {
         String normalized = validateCategory(category, "Supported animal category");
         return supportedAnimalCategories.add(normalized);
     }
 
-    public boolean removeSupportedAnimalCategory(String category) {
+    public synchronized boolean removeSupportedAnimalCategory(String category) {
         if (category == null) {
             return false;
         }
@@ -101,7 +101,7 @@ public class RescueTeam {
         );
     }
 
-    public boolean supportsAnimalCategory(String category) {
+    public synchronized boolean supportsAnimalCategory(String category) {
         if (category == null) {
             return false;
         }
@@ -114,12 +114,12 @@ public class RescueTeam {
         return false;
     }
 
-    public boolean addRescueSkill(String skill) {
+    public synchronized boolean addRescueSkill(String skill) {
         String normalized = validateCategory(skill, "Rescue skill");
         return rescueSkills.add(normalized);
     }
 
-    public boolean removeRescueSkill(String skill) {
+    public synchronized boolean removeRescueSkill(String skill) {
         if (skill == null) {
             return false;
         }
@@ -129,7 +129,7 @@ public class RescueTeam {
         );
     }
 
-    public boolean hasRescueSkill(String skill) {
+    public synchronized boolean hasRescueSkill(String skill) {
         if (skill == null) {
             return false;
         }
@@ -142,7 +142,7 @@ public class RescueTeam {
         return false;
     }
 
-    public boolean addEquipment(Equipment equipment) {
+    public synchronized boolean addEquipment(Equipment equipment) {
         if (equipment == null) {
             throw new IllegalArgumentException("Equipment cannot be null.");
         }
@@ -155,11 +155,11 @@ public class RescueTeam {
         return availableEquipment.add(equipment);
     }
 
-    public boolean removeEquipment(Equipment equipment) {
+    public synchronized boolean removeEquipment(Equipment equipment) {
         return equipment != null && availableEquipment.remove(equipment);
     }
 
-    public boolean hasEquipment(String equipmentName) {
+    public synchronized boolean hasEquipment(String equipmentName) {
         if (equipmentName == null) {
             return false;
         }
@@ -173,7 +173,7 @@ public class RescueTeam {
         return false;
     }
 
-    public boolean assignIncident() {
+    public synchronized boolean assignIncident() {
         if (!canAcceptIncident()) {
             return false;
         }
@@ -184,7 +184,7 @@ public class RescueTeam {
         return true;
     }
 
-    public boolean completeIncident() {
+    public synchronized boolean completeIncident() {
         if (currentWorkload <= 0) {
             return false;
         }
@@ -197,60 +197,62 @@ public class RescueTeam {
         return true;
     }
 
-    public String getTeamId() {
+    public synchronized String getTeamId() {
         return teamId;
     }
 
-    public void setTeamId(String teamId) {
+    public synchronized void setTeamId(String teamId) {
         if (teamId == null || teamId.trim().isEmpty()) {
             throw new IllegalArgumentException("Team ID cannot be empty.");
         }
         this.teamId = teamId.trim();
     }
 
-    public String getTeamName() {
+    public synchronized String getTeamName() {
         return teamName;
     }
 
-    public void setTeamName(String teamName) {
+    public synchronized void setTeamName(String teamName) {
         if (teamName == null || teamName.trim().isEmpty()) {
             throw new IllegalArgumentException("Team name cannot be empty.");
         }
         this.teamName = teamName.trim();
     }
 
-    public Set<RescueTeamMember> getTeamMembers() {
-        return Collections.unmodifiableSet(teamMembers);
+    public synchronized Set<RescueTeamMember> getTeamMembers() {
+        return Collections.unmodifiableSet(new LinkedHashSet<>(teamMembers));
     }
 
-    public Set<String> getSupportedAnimalCategories() {
-        return Collections.unmodifiableSet(supportedAnimalCategories);
+    public synchronized Set<String> getSupportedAnimalCategories() {
+        return Collections.unmodifiableSet(
+                new LinkedHashSet<>(supportedAnimalCategories)
+        );
     }
 
-    public Set<String> getRescueSkills() {
-        return Collections.unmodifiableSet(rescueSkills);
+    public synchronized Set<String> getRescueSkills() {
+        return Collections.unmodifiableSet(new LinkedHashSet<>(rescueSkills));
     }
 
-    public List<Equipment> getAvailableEquipment() {
-        return Collections.unmodifiableList(availableEquipment);
+    public synchronized List<Equipment> getAvailableEquipment() {
+        return Collections.unmodifiableList(new ArrayList<>(availableEquipment));
     }
 
-    public TeamStatus getTeamStatus() {
+    public synchronized TeamStatus getTeamStatus() {
         return teamStatus;
     }
 
-    public void setTeamStatus(TeamStatus teamStatus) {
+    public synchronized void setTeamStatus(TeamStatus teamStatus) {
         if (teamStatus == null) {
             throw new IllegalArgumentException("Team status cannot be null.");
         }
         this.teamStatus = teamStatus;
     }
 
-    public int getMaximumSimultaneousIncidents() {
+    public synchronized int getMaximumSimultaneousIncidents() {
         return maximumSimultaneousIncidents;
     }
 
-    public void setMaximumSimultaneousIncidents(
+    public synchronized void setMaximumSimultaneousIncidents(
             int maximumSimultaneousIncidents
     ) {
         if (maximumSimultaneousIncidents <= 0) {
@@ -266,11 +268,11 @@ public class RescueTeam {
         this.maximumSimultaneousIncidents = maximumSimultaneousIncidents;
     }
 
-    public int getCurrentWorkload() {
+    public synchronized int getCurrentWorkload() {
         return currentWorkload;
     }
 
-    public void setCurrentWorkload(int currentWorkload) {
+    public synchronized void setCurrentWorkload(int currentWorkload) {
         if (currentWorkload < 0) {
             throw new IllegalArgumentException("Current workload cannot be negative.");
         }
@@ -296,7 +298,7 @@ public class RescueTeam {
     }
 
     @Override
-    public String toString() {
+    public synchronized String toString() {
         return teamName + " (Team ID: " + teamId
                 + ", Status: " + teamStatus
                 + ", Workload: " + currentWorkload + "/"

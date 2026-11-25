@@ -1,10 +1,13 @@
 package main.concurrent;
 
 import main.model.Animal;
+import main.model.IncidentStatus;
 import main.model.Priority;
 import main.model.RescueIncident;
+import main.model.RescueTeam;
 import main.service.IncidentManager;
 import main.service.PriorityCalculator;
+import main.service.TeamMatcher;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -22,11 +25,26 @@ public class IncidentProcessor implements AutoCloseable {
 
     private final IncidentManager incidentManager;
     private final PriorityCalculator priorityCalculator;
+    private final TeamMatcher teamMatcher;
     private final ExecutorService executor;
 
     public IncidentProcessor(
             IncidentManager incidentManager,
             PriorityCalculator priorityCalculator,
+            int workerCount
+    ) {
+        this(
+                incidentManager,
+                priorityCalculator,
+                new TeamMatcher(),
+                workerCount
+        );
+    }
+
+    public IncidentProcessor(
+            IncidentManager incidentManager,
+            PriorityCalculator priorityCalculator,
+            TeamMatcher teamMatcher,
             int workerCount
     ) {
         if (incidentManager == null) {
@@ -35,11 +53,15 @@ public class IncidentProcessor implements AutoCloseable {
         if (priorityCalculator == null) {
             throw new IllegalArgumentException("Priority calculator cannot be null.");
         }
+        if (teamMatcher == null) {
+            throw new IllegalArgumentException("Team matcher cannot be null.");
+        }
         if (workerCount <= 0) {
             throw new IllegalArgumentException("Worker count must be at least 1.");
         }
         this.incidentManager = incidentManager;
         this.priorityCalculator = priorityCalculator;
+        this.teamMatcher = teamMatcher;
         this.executor = Executors.newFixedThreadPool(workerCount);
     }
 
@@ -70,6 +92,66 @@ public class IncidentProcessor implements AutoCloseable {
                 new ArrayList<>(reportSnapshot.size());
         for (IncomingReport report : reportSnapshot) {
             futures.add(executor.submit(createProcessingTask(report)));
+        }
+        return Collections.unmodifiableList(futures);
+    }
+
+    public synchronized List<Future<RescueIncident>> calculatePriorities(
+            Collection<RescueIncident> incidents
+    ) {
+        List<RescueIncident> incidentSnapshot =
+                copyAndValidateIncidents(incidents);
+        List<Future<RescueIncident>> futures =
+                new ArrayList<>(incidentSnapshot.size());
+        for (RescueIncident incident : incidentSnapshot) {
+            futures.add(executor.submit(() -> {
+                synchronized (incident) {
+                    priorityCalculator.calculatePriority(incident);
+                    return incident;
+                }
+            }));
+        }
+        return Collections.unmodifiableList(futures);
+    }
+
+    public synchronized List<Future<TeamSearchResult>> searchSuitableTeams(
+            Collection<RescueIncident> pendingIncidents,
+            Collection<RescueTeam> teams
+    ) {
+        List<RescueIncident> incidentSnapshot =
+                copyAndValidateIncidents(pendingIncidents);
+        if (teams == null) {
+            throw new IllegalArgumentException("Rescue team collection cannot be null.");
+        }
+        List<RescueTeam> teamSnapshot = new ArrayList<>(teams);
+
+        for (RescueIncident incident : incidentSnapshot) {
+            if (incident.getStatus() != IncidentStatus.PENDING_ASSIGNMENT
+                    || incident.getAssignedTeam() != null) {
+                throw new IllegalArgumentException(
+                        "Team searches require unassigned pending incidents."
+                );
+            }
+        }
+
+        List<Future<TeamSearchResult>> futures =
+                new ArrayList<>(incidentSnapshot.size());
+        for (RescueIncident incident : incidentSnapshot) {
+            futures.add(executor.submit(() -> {
+                synchronized (incident) {
+                    if (incident.getStatus() != IncidentStatus.PENDING_ASSIGNMENT
+                            || incident.getAssignedTeam() != null) {
+                        throw new IllegalStateException(
+                                "Incident '" + incident.getIncidentId()
+                                        + "' is no longer pending assignment."
+                        );
+                    }
+                    return new TeamSearchResult(
+                            incident.getIncidentId(),
+                            teamMatcher.findSuitableTeams(incident, teamSnapshot)
+                    );
+                }
+            }));
         }
         return Collections.unmodifiableList(futures);
     }
@@ -124,6 +206,44 @@ public class IncidentProcessor implements AutoCloseable {
             priorityCalculator.calculatePriority(incident);
             return incidentManager.addIncident(incident);
         };
+    }
+
+    private static List<RescueIncident> copyAndValidateIncidents(
+            Collection<RescueIncident> incidents
+    ) {
+        if (incidents == null) {
+            throw new IllegalArgumentException("Incident collection cannot be null.");
+        }
+        List<RescueIncident> snapshot = new ArrayList<>(incidents);
+        if (snapshot.contains(null)) {
+            throw new IllegalArgumentException(
+                    "Incident collection cannot contain null entries."
+            );
+        }
+        return snapshot;
+    }
+
+    public static final class TeamSearchResult {
+        private final String incidentId;
+        private final List<RescueTeam> suitableTeams;
+
+        private TeamSearchResult(
+                String incidentId,
+                List<RescueTeam> suitableTeams
+        ) {
+            this.incidentId = incidentId;
+            this.suitableTeams = Collections.unmodifiableList(
+                    new ArrayList<>(suitableTeams)
+            );
+        }
+
+        public String getIncidentId() {
+            return incidentId;
+        }
+
+        public List<RescueTeam> getSuitableTeams() {
+            return suitableTeams;
+        }
     }
 
     public static final class IncomingReport {

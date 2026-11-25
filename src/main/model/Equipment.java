@@ -21,18 +21,18 @@ public class Equipment {
         this.available = quantity > 0;
     }
 
-    public boolean validateEquipment() {
+    public synchronized boolean validateEquipment() {
         return equipmentId != null && !equipmentId.trim().isEmpty()
                 && name != null && !name.trim().isEmpty()
                 && usage != null && !usage.trim().isEmpty()
                 && quantity >= 0;
     }
 
-    public boolean isAvailable() {
+    public synchronized boolean isAvailable() {
         return available && quantity > 0;
     }
 
-    public boolean reserve() {
+    public synchronized boolean reserve() {
         if (!isAvailable()) {
             available = false;
             return false;
@@ -44,49 +44,49 @@ public class Equipment {
         return true;
     }
 
-    public void release() {
+    public synchronized void release() {
         quantity++;
         available = true;
     }
 
-    public String getEquipmentId() {
+    public synchronized String getEquipmentId() {
         return equipmentId;
     }
 
-    public void setEquipmentId(String equipmentId) {
+    public synchronized void setEquipmentId(String equipmentId) {
         if (equipmentId == null || equipmentId.trim().isEmpty()) {
             throw new IllegalArgumentException("Equipment ID cannot be empty.");
         }
         this.equipmentId = equipmentId.trim();
     }
 
-    public String getName() {
+    public synchronized String getName() {
         return name;
     }
 
-    public void setName(String name) {
+    public synchronized void setName(String name) {
         if (name == null || name.trim().isEmpty()) {
             throw new IllegalArgumentException("Equipment name cannot be empty.");
         }
         this.name = name.trim();
     }
 
-    public String getUsage() {
+    public synchronized String getUsage() {
         return usage;
     }
 
-    public void setUsage(String usage) {
+    public synchronized void setUsage(String usage) {
         if (usage == null || usage.trim().isEmpty()) {
             throw new IllegalArgumentException("Equipment usage cannot be empty.");
         }
         this.usage = usage.trim();
     }
 
-    public int getQuantity() {
+    public synchronized int getQuantity() {
         return quantity;
     }
 
-    public void setQuantity(int quantity) {
+    public synchronized void setQuantity(int quantity) {
         if (quantity < 0) {
             throw new IllegalArgumentException("Equipment quantity cannot be negative.");
         }
@@ -94,12 +94,12 @@ public class Equipment {
         this.available = quantity > 0;
     }
 
-    public void setAvailable(boolean available) {
+    public synchronized void setAvailable(boolean available) {
         this.available = available && quantity > 0;
     }
 
     @Override
-    public String toString() {
+    public synchronized String toString() {
         return name + " (ID: " + equipmentId
                 + ", Usage: " + usage
                 + ", Quantity: " + quantity
