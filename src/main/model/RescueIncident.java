@@ -245,6 +245,13 @@ public class RescueIncident {
     }
 
     public void setAssignedTeam(RescueTeam assignedTeam) {
+        if (assignedTeam != null
+                && (status == IncidentStatus.COMPLETED
+                || status == IncidentStatus.REJECTED)) {
+            throw new IllegalStateException(
+                    "A completed or rejected incident cannot be assigned a rescue team."
+            );
+        }
         this.assignedTeam = assignedTeam;
     }
 

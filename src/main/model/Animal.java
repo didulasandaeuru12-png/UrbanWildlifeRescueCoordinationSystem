@@ -29,18 +29,7 @@ public abstract class Animal {
     }
 
     public void updateCondition(String newCondition) {
-        if (newCondition == null) {
-            throw new IllegalArgumentException("Animal condition cannot be null.");
-        }
-
-        try {
-            setCondition(AnimalCondition.valueOf(newCondition.trim().toUpperCase()));
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException(
-                    "Invalid animal condition: " + newCondition,
-                    exception
-            );
-        }
+        setCondition(AnimalCondition.fromString(newCondition));
     }
 
     public String getDetails() {

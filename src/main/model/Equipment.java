@@ -33,7 +33,7 @@ public class Equipment {
     }
 
     public boolean reserve() {
-        if (quantity <= 0) {
+        if (!isAvailable()) {
             available = false;
             return false;
         }
