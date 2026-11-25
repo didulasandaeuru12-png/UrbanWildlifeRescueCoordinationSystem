@@ -1,4 +1,244 @@
 package main.service;
 
+import main.exception.DuplicateIncidentException;
+import main.model.Animal;
+import main.model.AnimalCondition;
+import main.model.IncidentStatus;
+import main.model.Priority;
+import main.model.RescueIncident;
+import main.model.RescueTeam;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 public class IncidentManager {
+    private final Map<String, RescueIncident> incidents = new LinkedHashMap<>();
+    private long nextIncidentNumber = 1;
+
+    public RescueIncident createIncident(
+            Animal animal,
+            String location,
+            int animalCount,
+            boolean immediateDanger,
+            String specialRequirements,
+            String reporterContact,
+            Priority priority
+    ) {
+        return createIncident(
+                generateUniqueIncidentId(),
+                animal,
+                location,
+                animalCount,
+                immediateDanger,
+                specialRequirements,
+                reporterContact,
+                priority
+        );
+    }
+
+    public synchronized RescueIncident createIncident(
+            String incidentId,
+            Animal animal,
+            String location,
+            int animalCount,
+            boolean immediateDanger,
+            String specialRequirements,
+            String reporterContact,
+            Priority priority
+    ) {
+        String normalizedId = validateIncidentId(incidentId);
+
+        if (incidents.containsKey(normalizedId)) {
+            throw new DuplicateIncidentException(
+                    "An incident with ID '" + normalizedId + "' already exists."
+            );
+        }
+
+        RescueIncident incident = new RescueIncident(
+                normalizedId,
+                animal,
+                location,
+                animalCount,
+                immediateDanger,
+                specialRequirements,
+                reporterContact,
+                priority
+        );
+
+        validateIncident(incident);
+        incidents.put(normalizedId, incident);
+        return incident;
+    }
+
+    public synchronized RescueIncident addIncident(RescueIncident incident) {
+        if (incident == null) {
+            throw new IllegalArgumentException("Incident cannot be null.");
+        }
+
+        String normalizedId = validateIncidentId(incident.getIncidentId());
+        if (incidents.containsKey(normalizedId)) {
+            throw new DuplicateIncidentException(
+                    "An incident with ID '" + normalizedId + "' already exists."
+            );
+        }
+
+        validateIncident(incident);
+        incident.setIncidentId(normalizedId);
+        incidents.put(normalizedId, incident);
+        return incident;
+    }
+
+    public synchronized String generateUniqueIncidentId() {
+        while (true) {
+            String incidentId = String.format("INC-%06d", nextIncidentNumber++);
+            if (!incidents.containsKey(incidentId)) {
+                return incidentId;
+            }
+        }
+    }
+
+    public synchronized Optional<RescueIncident> findIncident(String incidentId) {
+        if (incidentId == null || incidentId.trim().isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(incidents.get(incidentId.trim()));
+    }
+
+    public RescueIncident getIncident(String incidentId) {
+        Optional<RescueIncident> incident = findIncident(incidentId);
+        if (incident.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "No incident found with ID '" + incidentId + "'."
+            );
+        }
+        return incident.get();
+    }
+
+    public synchronized List<RescueIncident> getAllIncidents() {
+        return Collections.unmodifiableList(
+                new ArrayList<>(incidents.values())
+        );
+    }
+
+    public synchronized RescueIncident updateIncident(
+            String incidentId,
+            String location,
+            int animalCount,
+            boolean immediateDanger,
+            String specialRequirements,
+            String reporterContact,
+            Priority priority
+    ) {
+        RescueIncident incident = getIncident(incidentId);
+
+        incident.setLocation(location);
+        incident.setAnimalCount(animalCount);
+        incident.setImmediateDanger(immediateDanger);
+        incident.setSpecialRequirements(specialRequirements);
+        incident.setReporterContact(reporterContact);
+        incident.setPriority(priority);
+        validateIncident(incident);
+        return incident;
+    }
+
+    public synchronized RescueIncident updateIncident(
+            RescueIncident updatedIncident
+    ) {
+        if (updatedIncident == null) {
+            throw new IllegalArgumentException("Updated incident cannot be null.");
+        }
+
+        String incidentId = validateIncidentId(updatedIncident.getIncidentId());
+        if (!incidents.containsKey(incidentId)) {
+            throw new IllegalArgumentException(
+                    "No incident found with ID '" + incidentId + "'."
+            );
+        }
+
+        validateIncident(updatedIncident);
+        incidents.put(incidentId, updatedIncident);
+        return updatedIncident;
+    }
+
+    public synchronized RescueIncident updateIncidentStatus(
+            String incidentId,
+            IncidentStatus status
+    ) {
+        RescueIncident incident = getIncident(incidentId);
+        incident.updateStatus(status);
+        validateIncident(incident);
+        return incident;
+    }
+
+    public synchronized RescueIncident updateAnimalCondition(
+            String incidentId,
+            AnimalCondition condition
+    ) {
+        RescueIncident incident = getIncident(incidentId);
+        incident.setAnimalCondition(condition);
+        validateIncident(incident);
+        return incident;
+    }
+
+    public synchronized RescueIncident assignTeam(
+            String incidentId,
+            RescueTeam team
+    ) {
+        if (team == null) {
+            throw new IllegalArgumentException("Rescue team cannot be null.");
+        }
+
+        RescueIncident incident = getIncident(incidentId);
+        if (!team.canAcceptIncident()) {
+            throw new IllegalStateException(
+                    "Rescue team '" + team.getTeamId()
+                            + "' is unavailable or at capacity."
+            );
+        }
+
+        if (!team.assignIncident()) {
+            throw new IllegalStateException(
+                    "Rescue team could not accept the incident."
+            );
+        }
+
+        try {
+            incident.assignTeam(team);
+        } catch (RuntimeException exception) {
+            team.completeIncident();
+            throw exception;
+        }
+        validateIncident(incident);
+        return incident;
+    }
+
+    public synchronized boolean removeIncident(String incidentId) {
+        if (incidentId == null || incidentId.trim().isEmpty()) {
+            return false;
+        }
+        return incidents.remove(incidentId.trim()) != null;
+    }
+
+    public synchronized int getIncidentCount() {
+        return incidents.size();
+    }
+
+    private String validateIncidentId(String incidentId) {
+        if (incidentId == null || incidentId.trim().isEmpty()) {
+            throw new IllegalArgumentException("Incident ID cannot be empty.");
+        }
+        return incidentId.trim();
+    }
+
+    private void validateIncident(RescueIncident incident) {
+        if (!incident.validateIncident()) {
+            throw new IllegalArgumentException(
+                    "Incident information is incomplete or invalid."
+            );
+        }
+    }
 }
