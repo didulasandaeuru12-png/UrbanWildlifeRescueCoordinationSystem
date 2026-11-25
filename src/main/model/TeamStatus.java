@@ -1,5 +1,7 @@
 package main.model;
 
+import main.exception.InvalidStatusException;
+
 public enum TeamStatus {
     AVAILABLE("Available"),
     ASSIGNED("Assigned"),
@@ -17,7 +19,7 @@ public enum TeamStatus {
 
     public static TeamStatus fromString(String value) {
         if (value == null || value.trim().isEmpty()) {
-            throw new IllegalArgumentException("Team status cannot be empty.");
+            throw new InvalidStatusException("Team status cannot be empty.");
         }
 
         String normalized = normalize(value);
@@ -28,7 +30,7 @@ public enum TeamStatus {
             }
         }
 
-        throw new IllegalArgumentException("Invalid team status: " + value);
+        throw new InvalidStatusException("Invalid team status: " + value);
     }
 
     private static String normalize(String value) {

@@ -1,6 +1,9 @@
 package test;
 
 import main.exception.DuplicateIncidentException;
+import main.exception.InvalidTeamException;
+import main.exception.MissingEquipmentException;
+import main.exception.TeamUnavailableException;
 import main.model.Animal;
 import main.model.AnimalCondition;
 import main.model.Bird;
@@ -296,9 +299,10 @@ class IncidentManagerTest {
                 main.model.TeamStatus.UNAVAILABLE,
                 1
         );
+        unavailableTeam.addSupportedAnimalCategory("Bird");
 
         assertThrows(
-                IllegalStateException.class,
+                TeamUnavailableException.class,
                 () -> manager.assignTeam("I-TEAM", unavailableTeam)
         );
         assertEquals(
@@ -329,14 +333,14 @@ class IncidentManagerTest {
     void failedAssignmentDoesNotChangeIncidentOrTeam() {
         IncidentManager manager = new IncidentManager();
         RescueIncident incident = createAssignmentIncident(
-                manager, "I-FAIL", "climbing; carrier");
+                manager, "I-FAIL", "skill:climbing; equipment:carrier");
         RescueTeam team = new RescueTeam(
                 "T-MISSING-EQUIPMENT", "Missing equipment team", 2);
         team.addSupportedAnimalCategory("Bird");
         team.addRescueSkill("climbing");
 
         assertThrows(
-                IllegalStateException.class,
+                MissingEquipmentException.class,
                 () -> manager.assignTeam(incident.getIncidentId(), team)
         );
 
@@ -393,12 +397,29 @@ class IncidentManagerTest {
         assertTrue(fullTeam.assignIncident());
 
         assertThrows(
-                IllegalStateException.class,
+                TeamUnavailableException.class,
                 () -> manager.assignTeam(incident.getIncidentId(), fullTeam)
         );
 
         assertEquals(IncidentStatus.PENDING_ASSIGNMENT, incident.getStatus());
         assertEquals(1, fullTeam.getCurrentWorkload());
+    }
+
+    @Test
+    void reportsInvalidTeamAnimalCompatibilityWithCustomException() {
+        IncidentManager manager = new IncidentManager();
+        RescueIncident incident = createAssignmentIncident(
+                manager, "I-WRONG-TEAM", "");
+        RescueTeam wrongCategory = new RescueTeam(
+                "T-MAMMAL", "Mammal rescue team", 2);
+        wrongCategory.addSupportedAnimalCategory("Mammal");
+
+        assertThrows(
+                InvalidTeamException.class,
+                () -> manager.assignTeam(incident.getIncidentId(), wrongCategory)
+        );
+        assertEquals(IncidentStatus.PENDING_ASSIGNMENT, incident.getStatus());
+        assertEquals(0, wrongCategory.getCurrentWorkload());
     }
 
     private Animal createBird() {

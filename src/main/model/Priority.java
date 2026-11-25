@@ -1,5 +1,7 @@
 package main.model;
 
+import main.exception.InvalidPriorityException;
+
 public enum Priority {
     CRITICAL("Critical"),
     HIGH("High"),
@@ -18,7 +20,7 @@ public enum Priority {
 
     public static Priority fromString(String value) {
         if (value == null || value.trim().isEmpty()) {
-            throw new IllegalArgumentException("Priority cannot be empty.");
+            throw new InvalidPriorityException("Priority cannot be empty.");
         }
 
         String normalized = normalize(value);
@@ -29,7 +31,7 @@ public enum Priority {
             }
         }
 
-        throw new IllegalArgumentException("Invalid priority: " + value);
+        throw new InvalidPriorityException("Invalid priority: " + value);
     }
 
     private static String normalize(String value) {

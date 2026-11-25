@@ -1,5 +1,7 @@
 package main.model;
 
+import main.exception.InvalidStatusException;
+
 public enum IncidentStatus {
     PENDING_ASSIGNMENT("Pending Assignment"),
     ASSIGNED("Assigned"),
@@ -19,7 +21,7 @@ public enum IncidentStatus {
 
     public static IncidentStatus fromString(String value) {
         if (value == null || value.trim().isEmpty()) {
-            throw new IllegalArgumentException("Incident status cannot be empty.");
+            throw new InvalidStatusException("Incident status cannot be empty.");
         }
 
         String normalized = normalize(value);
@@ -30,7 +32,7 @@ public enum IncidentStatus {
             }
         }
 
-        throw new IllegalArgumentException("Invalid incident status: " + value);
+        throw new InvalidStatusException("Invalid incident status: " + value);
     }
 
     private static String normalize(String value) {

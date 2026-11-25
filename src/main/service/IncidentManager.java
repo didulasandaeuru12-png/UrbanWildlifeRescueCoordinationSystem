@@ -1,6 +1,7 @@
 package main.service;
 
 import main.exception.DuplicateIncidentException;
+import main.exception.TeamUnavailableException;
 import main.model.Animal;
 import main.model.AnimalCondition;
 import main.model.IncidentStatus;
@@ -233,19 +234,14 @@ public class IncidentManager {
             );
         }
 
-        if (!teamMatcher.findSuitableTeams(incident, List.of(team)).contains(team)) {
-            throw new IllegalStateException(
-                    "Team '" + team.getTeamId()
-                            + "' is not suitable or cannot accept this incident."
-            );
-        }
+        teamMatcher.validateTeamForIncident(incident, team);
 
         synchronized (team) {
             int previousWorkload = team.getCurrentWorkload();
             main.model.TeamStatus previousTeamStatus = team.getTeamStatus();
             try {
                 if (!team.assignIncident()) {
-                    throw new IllegalStateException(
+                    throw new TeamUnavailableException(
                             "Team '" + team.getTeamId()
                                     + "' became unavailable before assignment."
                     );
