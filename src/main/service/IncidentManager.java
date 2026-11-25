@@ -17,6 +17,7 @@ import java.util.Optional;
 
 public class IncidentManager {
     private final Map<String, RescueIncident> incidents = new LinkedHashMap<>();
+    private final IncidentValidator incidentValidator = new IncidentValidator();
     private long nextIncidentNumber = 1;
 
     public RescueIncident createIncident(
@@ -51,6 +52,15 @@ public class IncidentManager {
             Priority priority
     ) {
         String normalizedId = validateIncidentId(incidentId);
+        incidentValidator.validateReport(
+                animal,
+                location,
+                animalCount,
+                immediateDanger,
+                specialRequirements,
+                reporterContact,
+                priority
+        );
 
         if (incidents.containsKey(normalizedId)) {
             throw new DuplicateIncidentException(
@@ -80,6 +90,7 @@ public class IncidentManager {
         }
 
         String normalizedId = validateIncidentId(incident.getIncidentId());
+        validateIncidentReport(incident);
         if (incidents.containsKey(normalizedId)) {
             throw new DuplicateIncidentException(
                     "An incident with ID '" + normalizedId + "' already exists."
@@ -134,6 +145,12 @@ public class IncidentManager {
             Priority priority
     ) {
         RescueIncident incident = getIncident(incidentId);
+        incidentValidator.validateLocation(location);
+        incidentValidator.validateAnimalCount(animalCount);
+        incidentValidator.validateImmediateDanger(immediateDanger);
+        incidentValidator.validateSpecialRequirements(specialRequirements);
+        incidentValidator.validateReporterContact(reporterContact);
+        incidentValidator.validatePriority(priority);
 
         incident.setLocation(location);
         incident.setAnimalCount(animalCount);
@@ -160,6 +177,7 @@ public class IncidentManager {
         }
 
         validateIncident(updatedIncident);
+        validateIncidentReport(updatedIncident);
         incidents.put(incidentId, updatedIncident);
         return updatedIncident;
     }
@@ -179,6 +197,7 @@ public class IncidentManager {
             AnimalCondition condition
     ) {
         RescueIncident incident = getIncident(incidentId);
+        incidentValidator.validateAnimalCondition(condition);
         incident.setAnimalCondition(condition);
         validateIncident(incident);
         return incident;
@@ -240,5 +259,17 @@ public class IncidentManager {
                     "Incident information is incomplete or invalid."
             );
         }
+    }
+
+    private void validateIncidentReport(RescueIncident incident) {
+        incidentValidator.validateReport(
+                incident.getAnimal(),
+                incident.getLocation(),
+                incident.getAnimalCount(),
+                incident.hasImmediateDanger(),
+                incident.getSpecialRequirements(),
+                incident.getReporterContact(),
+                incident.getPriority()
+        );
     }
 }
