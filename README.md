@@ -57,8 +57,8 @@ There are no third-party runtime dependencies. JUnit is a test-scope dependency.
 
 ## 5. Project structure
 
-The source roots are configured in `pom.xml` as `src/main` and `src/test`
-(rather than Maven's default `src/main/java` and `src/test/java`).
+The source roots use Maven's standard `src/main/java` and `src/test/java`
+directories.
 
 ```text
 UrbanWildlifeRescueCoordinationSystem/
@@ -105,8 +105,8 @@ the application with no existing records. `users.csv` is currently unused.
 The Maven configuration defines:
 
 - Java release 25.
-- `src/main` as the main source directory.
-- `src/test` as the test source directory.
+- `src/main/java` as the main source directory.
+- `src/test/java` as the test source directory.
 - JUnit Jupiter 5.10.2.
 - Maven Compiler Plugin 3.15.0 and Surefire Plugin 3.5.2.
 
@@ -148,10 +148,20 @@ The main menu offers:
 10. View Pending Incidents
 11. Exit
 
-Follow the prompts for each operation. Menu selections, required fields,
-numeric values, and enum values are validated; an invalid menu selection
-displays an error and returns to the menu. Report, priority, and team-search
+Follow the prompts for each operation. Blank required fields, numeric bounds,
+animal types, category lists, equipment syntax, and enum values are validated
+and reprompted. Invalid main-menu selections and domain or persistence errors
+are reported without terminating the application. An unrecoverable console
+read error is reported and exits cleanly. Report, priority, and team-search
 tasks are submitted to the incident processor.
+
+The processor uses a fixed worker count and a bounded pending queue (256 tasks
+by default; configurable through its constructor). If the queue is full, the
+submitting thread runs that task as back-pressure rather than silently dropping
+work. Incident and animal state access is synchronized; coordination changes
+follow a consistent manager → incident → team lock order. Team matching takes
+an incident snapshot before locking teams, and assignment rechecks capability
+and capacity while holding the team lock.
 
 ## 9. CSV file information
 
@@ -200,7 +210,13 @@ marks are escaped using standard CSV quoting.
 
 Load teams before incidents because assigned incidents refer to team IDs. The
 application does this during startup. `FileManager` writes CSV updates through
-temporary files and atomic replacement where the file system supports it.
+temporary files and atomic replacement where the file system supports it. A
+shared normalized-path lock serializes CSV reads and read-modify-write operations
+across `FileManager` instances in this JVM, preventing concurrent writers from
+overwriting one another's records. This does not make an operation spanning both
+CSV files transactional: a failure between incident and team file replacements
+can still leave assignment and workload data inconsistent. The path locks are
+also process-local and do not coordinate separate application processes.
 
 ## 10. Testing instructions
 
