@@ -58,7 +58,17 @@ public class CliApp {
             BufferedReader reader,
             PrintStream console
     ) {
-        Path dataDirectory = Path.of("data");
+        return createDefault(Path.of("data"), reader, console);
+    }
+
+    public static CliApp createDefault(
+            Path dataDirectory,
+            BufferedReader reader,
+            PrintStream console
+    ) {
+        if (dataDirectory == null) {
+            throw new IllegalArgumentException("Data directory cannot be null.");
+        }
         FileManager fileManager = new FileManager(dataDirectory);
         IncidentManager incidentManager = new IncidentManager();
 
