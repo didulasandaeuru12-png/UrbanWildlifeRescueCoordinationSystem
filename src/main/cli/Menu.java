@@ -1,4 +1,5 @@
 package main.cli;
 
-public class Menu {
+public interface Menu {
+    void run();
 }

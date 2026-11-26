@@ -1,4 +1,103 @@
 package main.cli;
 
+import main.io.FileManager;
+import main.model.RescueIncident;
+import main.model.RescueTeam;
+import main.service.IncidentManager;
+import main.service.PriorityCalculator;
+import main.service.ReportGenerator;
+import main.service.RescueTeamManager;
+import main.service.TeamMatcher;
+
+import java.io.BufferedReader;
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
 public class CliApp {
+    private final BufferedReader reader;
+    private final PrintStream console;
+    private final IncidentManager incidentManager;
+    private final PriorityCalculator priorityCalculator;
+    private final RescueTeamManager rescueTeamManager;
+    private final TeamMatcher teamMatcher;
+    private final ReportGenerator reportGenerator;
+    private final FileManager fileManager;
+
+    public CliApp(
+            BufferedReader reader,
+            PrintStream console,
+            IncidentManager incidentManager,
+            PriorityCalculator priorityCalculator,
+            RescueTeamManager rescueTeamManager,
+            TeamMatcher teamMatcher,
+            ReportGenerator reportGenerator,
+            FileManager fileManager
+    ) {
+        if (reader == null || console == null || incidentManager == null
+                || priorityCalculator == null || rescueTeamManager == null
+                || teamMatcher == null || reportGenerator == null
+                || fileManager == null) {
+            throw new IllegalArgumentException(
+                    "Application dependencies cannot be null."
+            );
+        }
+        this.reader = reader;
+        this.console = console;
+        this.incidentManager = incidentManager;
+        this.priorityCalculator = priorityCalculator;
+        this.rescueTeamManager = rescueTeamManager;
+        this.teamMatcher = teamMatcher;
+        this.reportGenerator = reportGenerator;
+        this.fileManager = fileManager;
+    }
+
+    public static CliApp createDefault(
+            BufferedReader reader,
+            PrintStream console
+    ) {
+        Path dataDirectory = Path.of("data");
+        FileManager fileManager = new FileManager(dataDirectory);
+        IncidentManager incidentManager = new IncidentManager();
+
+        List<RescueTeam> teams = Files.exists(dataDirectory.resolve("teams.csv"))
+                ? fileManager.loadTeams()
+                : List.of();
+        RescueTeamManager rescueTeamManager = new RescueTeamManager(teams);
+
+        if (Files.exists(dataDirectory.resolve("incidents.csv"))) {
+            for (RescueIncident incident : fileManager.loadIncidents()) {
+                incidentManager.addIncident(incident);
+            }
+        }
+
+        PriorityCalculator priorityCalculator = new PriorityCalculator();
+        return new CliApp(
+                reader,
+                console,
+                incidentManager,
+                priorityCalculator,
+                rescueTeamManager,
+                new TeamMatcher(),
+                new ReportGenerator(
+                        incidentManager,
+                        dataDirectory.resolve("reports")
+                ),
+                fileManager
+        );
+    }
+
+    public void run() {
+        new MainMenu(
+                new ConsoleInput(reader, console),
+                new ConsoleOutput(console),
+                incidentManager,
+                priorityCalculator,
+                rescueTeamManager,
+                teamMatcher,
+                reportGenerator,
+                fileManager
+        ).run();
+    }
 }
