@@ -1,28 +1,222 @@
 # Urban Wildlife Rescue Coordination System
 
-## Run the console application
+A Java console application for recording urban wildlife rescue reports, assessing
+their urgency, and coordinating available rescue teams.
 
-Requires JDK 25. Maven compilation targets Java 25.
+## 1. Project overview
 
-From the project directory, compile and start the application:
+The system provides a command-line workflow for registering incidents, tracking
+their status and priority, finding compatible rescue teams, assigning teams,
+and generating operational reports. Incident and team records are stored in
+CSV files under the `data` directory.
+
+## 2. Problem statement
+
+Wildlife rescue reports can arrive with different levels of urgency, animal
+needs, locations, and equipment requirements. Without a shared process, reports
+can be difficult to validate, prioritize, match to capable teams, and track
+through completion. This application provides a small coordination system for
+those tasks using validated records, priority scoring, team capability matching,
+and file-based persistence.
+
+## 3. Main features
+
+- Report incidents involving birds, reptiles, and mammals.
+- Validate animal details, location, count, danger indication, requirements,
+  and reporter contact information.
+- Assign a unique incident ID and calculate priority automatically.
+- Sort and view incidents by priority or pending status.
+- Register rescue teams with supported animal categories, skills, equipment,
+  and simultaneous-incident capacity.
+- Search for suitable teams and rank matches by workload and capacity.
+- Assign a selected team and track team workload and incident status.
+- Save and reload incident and team CSV data.
+- Generate completed, pending, assigned/in-progress, and priority-summary
+  report files in `data/reports`.
+- Process reports, priority calculations, and team searches using an
+  `ExecutorService`; the console application shuts it down on exit.
+- Report validation, matching, and file errors with meaningful exceptions and
+  console messages.
+
+Priority scoring is configurable. The default score gives Injured and Trapped
+conditions 4 points, Displaced 2, and Abandoned 1; immediate danger adds 4,
+2–4 animals add 1, and 5 or more add 2. Thresholds are Critical at 8, High at
+5, Medium at 2, and Low below 2. No environmental risk is inferred from a
+location unless location-risk points are explicitly configured.
+
+## 4. Technologies used
+
+- Java 25
+- Apache Maven
+- JUnit 5.10.2 for tests
+- Java standard library: collections, concurrency utilities, NIO file
+  operations, and console I/O
+- UTF-8 CSV and text files for persistence and reports
+
+There are no third-party runtime dependencies. JUnit is a test-scope dependency.
+
+## 5. Project structure
+
+The source roots are configured in `pom.xml` as `src/main` and `src/test`
+(rather than Maven's default `src/main/java` and `src/test/java`).
+
+```text
+UrbanWildlifeRescueCoordinationSystem/
+├── pom.xml
+├── README.md
+├── data/
+│   ├── incidents.csv       # Created/used when incident data is persisted
+│   ├── teams.csv           # Created/used when team data is persisted
+│   └── reports/            # Generated text reports
+├── docs/
+│   └── TEST_REPORT.md
+└── src/
+    ├── main/
+    │   ├── Main.java
+    │   ├── cli/            # Console application, menu, input and output
+    │   ├── concurrent/    # ExecutorService-based incident processing
+    │   ├── exception/     # Domain, validation, CSV and file exceptions
+    │   ├── io/            # FileManager and CSV persistence
+    │   ├── model/         # Animal hierarchy, incidents, teams and enums
+    │   ├── service/       # Validation, managers, matching, scoring, reports
+    │   └── user/          # User/role scaffolding
+    └── test/               # JUnit 5 tests
+```
+
+The active console interface is the shared main menu. `AuthService`,
+`User`/role classes, and the role-specific `CoordinatorMenu`, `StaffMenu`, and
+`TeamMemberMenu` are currently scaffolding and are not part of the active
+workflow.
+
+## 6. Prerequisites
+
+- JDK 25 (the project compiles with Java release 25).
+- Apache Maven installed and available as `mvn` on `PATH`.
+- A terminal opened in the project root.
+
+No CSV files are required to start with an empty system. If CSV files exist,
+they are loaded at startup.
+
+## 7. Maven setup
+
+The Maven configuration defines:
+
+- Java release 25.
+- `src/main` as the main source directory.
+- `src/test` as the test source directory.
+- JUnit Jupiter 5.10.2.
+- Maven Compiler Plugin 3.15.0 and Surefire Plugin 3.5.2.
+
+Compile the project and run the complete test suite:
+
+```powershell
+mvn clean test
+```
+
+## 8. How to run the application
+
+From the project root:
 
 ```powershell
 mvn compile
 java -cp target\classes main.Main
 ```
 
-The application displays the incident and rescue-team menu. Enter a menu
-number from 1 to 11 and follow the prompts. Invalid selections are reported
-without closing the application.
+The main menu offers:
 
-If `data\teams.csv` and `data\incidents.csv` exist, the application loads their
-records at startup. New incidents, assignments, and status changes are saved
-through `FileManager`. Rescue teams registered from the menu are saved to
-`data\teams.csv` and remain available after restart. Team workload is persisted
-when incidents are assigned or completed/rejected.
+1. Report New Incident
+2. View All Incidents
+3. View Incident Priority
+4. Register Rescue Team
+5. View Rescue Teams
+6. Search Suitable Teams
+7. Assign Rescue Team
+8. Update Incident Status
+9. Generate Rescue Report
+10. View Pending Incidents
+11. Exit
 
-## Run the tests
+Follow the prompts for each operation. Menu selections, required fields,
+numeric values, and enum values are validated; an invalid menu selection
+displays an error and returns to the menu. Report, priority, and team-search
+tasks are submitted to the incident processor.
+
+## 9. CSV file information
+
+The application uses UTF-8 CSV files. The header names and order must match
+exactly.
+
+### `data/incidents.csv`
+
+Header:
+
+```text
+incidentId,animalId,animalType,species,animalAge,animalCondition,location,animalCount,immediateDanger,specialRequirements,reporterContact,priority,status,assignedTeamId
+```
+
+Example:
+
+```csv
+INC-000001,A-000001,Bird,Hornbill,2,Injured,"Colombo, 07",1,true,skill:climbing,+94771234567,CRITICAL,PENDING_ASSIGNMENT,
+```
+
+`animalType` is `Bird`, `Reptile`, or `Mammal`. `immediateDanger` is `true` or
+`false`. Priority and status values may be stored as enum names or recognized
+display values. Leave `assignedTeamId` empty while the incident is unassigned;
+otherwise it must reference a team in `teams.csv`.
+
+### `data/teams.csv`
+
+Header:
+
+```text
+teamId,teamName,supportedAnimalCategories,rescueSkills,equipment,maxSimultaneousIncidents,currentWorkload,status,members
+```
+
+Example:
+
+```csv
+T-001,Urban Bird Team,Bird,climbing,"T-001-E1|Carrier|Safe animal transport|1",3,0,AVAILABLE,
+```
+
+Supported categories and skills are separated by semicolons. Equipment entries
+are semicolon-separated and use `equipmentId|name|usage|quantity`. Member entries
+are semicolon-separated and use `memberId|name|position|phone`. Because these
+inner formats use `;` and `|` as delimiters, those characters and line breaks
+are not allowed inside the corresponding team values. Commas and quotation
+marks are escaped using standard CSV quoting.
+
+Load teams before incidents because assigned incidents refer to team IDs. The
+application does this during startup. `FileManager` writes CSV updates through
+temporary files and atomic replacement where the file system supports it.
+
+## 10. Testing instructions
+
+Run all unit and integration tests:
 
 ```powershell
-mvn test
+mvn clean test
 ```
+
+Tests use JUnit 5 and temporary directories for file operations. They cover
+models, input validation, priority calculation and sorting, team matching and
+assignment, CSV loading/saving, reports, exception handling, concurrent
+processing, application restart, and console workflows. The latest documented
+test run is in [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
+
+## 11. Main OOP concepts demonstrated
+
+- **Abstraction:** `Animal` defines shared animal data and an abstract animal
+  type.
+- **Inheritance:** `Bird`, `Reptile`, and `Mammal` extend `Animal`.
+- **Polymorphism:** Services and incidents use the shared `Animal` type while
+  concrete subclasses provide their animal type.
+- **Encapsulation:** Model fields are private and accessed through validated
+  methods.
+- **Composition/association:** An incident refers to an animal and may refer to
+  an assigned rescue team; teams contain members and equipment.
+- **Enums:** Animal conditions, priorities, incident statuses, team statuses,
+  and roles are represented with enum types.
+- **Separation of concerns:** The CLI handles prompts and display; services
+  handle validation, priority calculation, matching, coordination, and report
+  generation; `FileManager` handles CSV persistence.
