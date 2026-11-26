@@ -3,6 +3,7 @@ package main.cli;
 import main.exception.FileOperationException;
 import main.exception.DuplicateIncidentException;
 import main.exception.InvalidCsvDataException;
+import main.concurrent.IncidentProcessor;
 import main.model.Animal;
 import main.model.AnimalCondition;
 import main.model.Bird;
@@ -14,23 +15,22 @@ import main.model.RescueIncident;
 import main.model.RescueTeam;
 import main.model.Reptile;
 import main.service.IncidentManager;
-import main.service.PriorityCalculator;
 import main.service.ReportGenerator;
 import main.service.RescueTeamManager;
-import main.service.TeamMatcher;
 import main.io.FileManager;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 
 public class MainMenu implements Menu {
     private final ConsoleInput input;
     private final ConsoleOutput output;
     private final IncidentManager incidentManager;
-    private final PriorityCalculator priorityCalculator;
     private final RescueTeamManager rescueTeamManager;
-    private final TeamMatcher teamMatcher;
+    private final IncidentProcessor incidentProcessor;
     private final ReportGenerator reportGenerator;
     private final FileManager fileManager;
     private boolean running;
@@ -39,15 +39,14 @@ public class MainMenu implements Menu {
             ConsoleInput input,
             ConsoleOutput output,
             IncidentManager incidentManager,
-            PriorityCalculator priorityCalculator,
             RescueTeamManager rescueTeamManager,
-            TeamMatcher teamMatcher,
+            IncidentProcessor incidentProcessor,
             ReportGenerator reportGenerator,
             FileManager fileManager
     ) {
         if (input == null || output == null || incidentManager == null
-                || priorityCalculator == null || rescueTeamManager == null
-                || teamMatcher == null || reportGenerator == null
+                || rescueTeamManager == null
+                || incidentProcessor == null || reportGenerator == null
                 || fileManager == null) {
             throw new IllegalArgumentException(
                     "Menu dependencies cannot be null."
@@ -56,9 +55,8 @@ public class MainMenu implements Menu {
         this.input = input;
         this.output = output;
         this.incidentManager = incidentManager;
-        this.priorityCalculator = priorityCalculator;
         this.rescueTeamManager = rescueTeamManager;
-        this.teamMatcher = teamMatcher;
+        this.incidentProcessor = incidentProcessor;
         this.reportGenerator = reportGenerator;
         this.fileManager = fileManager;
     }
@@ -132,16 +130,16 @@ public class MainMenu implements Menu {
                 input.readOptional("Special requirements (optional): ");
         String contact = input.readRequired("Reporter contact number: ");
 
-        RescueIncident incident = incidentManager.createIncident(
-                animal,
-                location,
-                animalCount,
-                immediateDanger,
-                requirements,
-                contact,
-                Priority.LOW
-        );
-        priorityCalculator.calculatePriority(incident);
+        RescueIncident incident = await(incidentProcessor.processReportAsync(
+                new IncidentProcessor.IncomingReport(
+                        animal,
+                        location,
+                        animalCount,
+                        immediateDanger,
+                        requirements,
+                        contact
+                )
+        ));
         try {
             fileManager.saveIncident(incident);
         } catch (IllegalArgumentException | IllegalStateException
@@ -224,6 +222,12 @@ public class MainMenu implements Menu {
         }
         addEquipment(team);
 
+        if (rescueTeamManager.findTeam(teamId).isPresent()) {
+            throw new IllegalArgumentException(
+                    "A rescue team with ID '" + teamId + "' already exists."
+            );
+        }
+        fileManager.saveTeam(team);
         rescueTeamManager.registerTeam(team);
         output.printMessage("Rescue team registered successfully.");
         output.printTeam(team);
@@ -282,10 +286,13 @@ public class MainMenu implements Menu {
             );
         }
 
-        List<RescueTeam> matches = teamMatcher.findSuitableTeams(
-                incident,
-                rescueTeamManager.getAllTeams()
+        IncidentProcessor.TeamSearchResult result = await(
+                incidentProcessor.searchSuitableTeams(
+                        List.of(incident),
+                        rescueTeamManager.getAllTeams()
+                ).get(0)
         );
+        List<RescueTeam> matches = result.getSuitableTeams();
         if (matches.isEmpty()) {
             output.printMessage("No suitable rescue teams found.");
             return;
@@ -305,6 +312,7 @@ public class MainMenu implements Menu {
                 ));
         RescueIncident assigned = incidentManager.assignTeam(incidentId, team);
         fileManager.saveTeamAssignment(assigned);
+        fileManager.updateTeam(team);
         output.printMessage("Team " + teamId + " assigned to incident "
                 + incidentId + ".");
     }
@@ -315,6 +323,11 @@ public class MainMenu implements Menu {
         RescueIncident updated =
                 incidentManager.updateIncidentStatus(incidentId, status);
         fileManager.saveIncidentStatus(updated);
+        if (updated.getAssignedTeam() != null
+                && (status == IncidentStatus.COMPLETED
+                || status == IncidentStatus.REJECTED)) {
+            fileManager.updateTeam(updated.getAssignedTeam());
+        }
         output.printMessage("Incident status updated to " + status + ".");
     }
 
@@ -382,5 +395,24 @@ public class MainMenu implements Menu {
                 .filter(item -> !item.isEmpty())
                 .forEach(values::add);
         return values;
+    }
+
+    private static <T> T await(Future<T> future) {
+        try {
+            return future.get();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(
+                    "The incident task was interrupted.", exception
+            );
+        } catch (ExecutionException exception) {
+            Throwable cause = exception.getCause();
+            if (cause instanceof RuntimeException) {
+                throw (RuntimeException) cause;
+            }
+            throw new IllegalStateException(
+                    "The incident task failed.", cause
+            );
+        }
     }
 }

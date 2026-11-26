@@ -1,5 +1,6 @@
 package main.cli;
 
+import main.concurrent.IncidentProcessor;
 import main.io.FileManager;
 import main.model.RescueIncident;
 import main.model.RescueTeam;
@@ -89,15 +90,21 @@ public class CliApp {
     }
 
     public void run() {
-        new MainMenu(
-                new ConsoleInput(reader, console),
-                new ConsoleOutput(console),
+        try (IncidentProcessor incidentProcessor = new IncidentProcessor(
                 incidentManager,
                 priorityCalculator,
-                rescueTeamManager,
                 teamMatcher,
-                reportGenerator,
-                fileManager
-        ).run();
+                2
+        )) {
+            new MainMenu(
+                    new ConsoleInput(reader, console),
+                    new ConsoleOutput(console),
+                    incidentManager,
+                    rescueTeamManager,
+                    incidentProcessor,
+                    reportGenerator,
+                    fileManager
+            ).run();
+        }
     }
 }

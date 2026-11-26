@@ -3,6 +3,7 @@ package main.io;
 import main.exception.DuplicateIncidentException;
 import main.exception.FileOperationException;
 import main.exception.InvalidCsvDataException;
+import main.exception.InvalidTeamException;
 import main.model.Animal;
 import main.model.AnimalCondition;
 import main.model.Bird;
@@ -325,6 +326,70 @@ public class FileManager {
         return Collections.unmodifiableList(new ArrayList<>(teams.values()));
     }
 
+    public void saveTeam(RescueTeam team) {
+        saveTeam(dataDirectory.resolve("teams.csv"), team);
+    }
+
+    public synchronized void saveTeam(Path csvPath, RescueTeam team) {
+        validateTeamForSaving(team);
+        Path normalizedPath = normalizePath(csvPath);
+        ReentrantLock lock = lockFor(normalizedPath);
+        lock.lock();
+        try {
+            List<RescueTeam> existing = readTeamsForWriting(normalizedPath);
+            for (RescueTeam savedTeam : existing) {
+                if (savedTeam.getTeamId().equals(team.getTeamId())) {
+                    throw new InvalidTeamException(
+                            "Team '" + team.getTeamId()
+                                    + "' is already saved in " + normalizedPath + "."
+                    );
+                }
+            }
+            existing.add(team);
+            writeTeamsAtomically(normalizedPath, existing);
+            loadedTeams.put(team.getTeamId(), team);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void updateTeam(RescueTeam team) {
+        updateTeam(dataDirectory.resolve("teams.csv"), team);
+    }
+
+    public synchronized void updateTeam(Path csvPath, RescueTeam team) {
+        validateTeamForSaving(team);
+        Path normalizedPath = normalizePath(csvPath);
+        ReentrantLock lock = lockFor(normalizedPath);
+        lock.lock();
+        try {
+            List<RescueTeam> existing = readTeamsForWriting(normalizedPath);
+            int matchIndex = -1;
+            for (int index = 0; index < existing.size(); index++) {
+                if (existing.get(index).getTeamId().equals(team.getTeamId())) {
+                    if (matchIndex >= 0) {
+                        throw new InvalidCsvDataException(
+                                "Duplicate team ID '" + team.getTeamId()
+                                        + "' already exists in " + normalizedPath + "."
+                        );
+                    }
+                    matchIndex = index;
+                }
+            }
+            if (matchIndex < 0) {
+                throw new InvalidTeamException(
+                        "Cannot update team '" + team.getTeamId()
+                                + "' because it is not present in " + normalizedPath + "."
+                );
+            }
+            existing.set(matchIndex, team);
+            writeTeamsAtomically(normalizedPath, existing);
+            loadedTeams.put(team.getTeamId(), team);
+        } finally {
+            lock.unlock();
+        }
+    }
+
     private List<List<String>> readCsv(
             Path csvPath,
             List<String> expectedHeaders,
@@ -631,6 +696,26 @@ public class FileManager {
         return new ArrayList<>(loadIncidents(csvPath));
     }
 
+    private List<RescueTeam> readTeamsForWriting(Path csvPath) {
+        try {
+            if (!Files.exists(csvPath) || Files.size(csvPath) == 0) {
+                return new ArrayList<>();
+            }
+        } catch (IOException exception) {
+            throw new FileOperationException(
+                    "Could not inspect CSV file: " + csvPath, exception);
+        }
+        return new ArrayList<>(loadTeams(csvPath));
+    }
+
+    private static void validateTeamForSaving(RescueTeam team) {
+        if (team == null || !team.validateTeam()) {
+            throw new InvalidTeamException(
+                    "Cannot save a null or invalid rescue team."
+            );
+        }
+    }
+
     private void validateIncidentForSaving(RescueIncident incident) {
         if (incident == null) {
             throw new IllegalArgumentException("Incident cannot be null.");
@@ -712,6 +797,119 @@ public class FileManager {
                 }
             }
         }
+    }
+
+    private void writeTeamsAtomically(
+            Path csvPath,
+            List<RescueTeam> teams
+    ) {
+        Path parent = csvPath.getParent();
+        Path temporaryFile = null;
+        try {
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            temporaryFile = Files.createTempFile(
+                    parent,
+                    csvPath.getFileName().toString(),
+                    ".tmp"
+            );
+
+            List<String> lines = new ArrayList<>();
+            lines.add(String.join(",", TEAM_HEADERS));
+            for (RescueTeam team : teams) {
+                lines.add(serializeTeam(team));
+            }
+            Files.write(temporaryFile, lines, StandardCharsets.UTF_8);
+            try {
+                Files.move(
+                        temporaryFile,
+                        csvPath,
+                        StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING
+                );
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(
+                        temporaryFile,
+                        csvPath,
+                        StandardCopyOption.REPLACE_EXISTING
+                );
+            }
+        } catch (IOException exception) {
+            throw new FileOperationException(
+                    "Could not write CSV file: " + csvPath, exception);
+        } finally {
+            if (temporaryFile != null) {
+                try {
+                    Files.deleteIfExists(temporaryFile);
+                } catch (IOException exception) {
+                    throw new FileOperationException(
+                            "Could not remove temporary CSV file: "
+                                    + temporaryFile,
+                            exception
+                    );
+                }
+            }
+        }
+    }
+
+    private static String serializeTeam(RescueTeam team) {
+        List<String> equipment = new ArrayList<>();
+        for (Equipment item : team.getAvailableEquipment()) {
+            equipment.add(String.join("|",
+                    csvListValue(item.getEquipmentId()),
+                    csvListValue(item.getName()),
+                    csvListValue(item.getUsage()),
+                    Integer.toString(item.getQuantity())
+            ));
+        }
+        List<String> members = new ArrayList<>();
+        for (RescueTeamMember member : team.getTeamMembers()) {
+            members.add(String.join("|",
+                    csvListValue(member.getMemberId()),
+                    csvListValue(member.getName()),
+                    csvListValue(member.getPosition()),
+                    csvListValue(member.getPhoneNumber())
+            ));
+        }
+        List<String> fields = Arrays.asList(
+                team.getTeamId(),
+                team.getTeamName(),
+                String.join(";", safeDelimitedValues(
+                        team.getSupportedAnimalCategories())),
+                String.join(";", safeDelimitedValues(team.getRescueSkills())),
+                String.join(";", equipment),
+                Integer.toString(team.getMaximumSimultaneousIncidents()),
+                Integer.toString(team.getCurrentWorkload()),
+                team.getTeamStatus().name(),
+                String.join(";", members)
+        );
+
+        List<String> escapedFields = new ArrayList<>(fields.size());
+        for (String field : fields) {
+            escapedFields.add(escapeCsvValue(field));
+        }
+        return String.join(",", escapedFields);
+    }
+
+    private static List<String> safeDelimitedValues(
+            java.util.Collection<String> values
+    ) {
+        List<String> safeValues = new ArrayList<>(values.size());
+        for (String value : values) {
+            safeValues.add(csvListValue(value));
+        }
+        return safeValues;
+    }
+
+    private static String csvListValue(String value) {
+        if (value.contains(";") || value.contains("|")
+                || value.contains("\n") || value.contains("\r")) {
+            throw new IllegalArgumentException(
+                    "Team CSV values cannot contain semicolons, pipes or line breaks."
+            );
+        }
+        return value;
     }
 
     private static String serializeIncident(RescueIncident incident) {

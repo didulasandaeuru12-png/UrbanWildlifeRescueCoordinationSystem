@@ -7,6 +7,7 @@ import main.model.AnimalCondition;
 import main.model.IncidentStatus;
 import main.model.Priority;
 import main.model.Bird;
+import main.model.Equipment;
 import main.model.RescueIncident;
 import main.model.RescueTeam;
 import main.model.TeamStatus;
@@ -231,6 +232,44 @@ class FileManagerTest {
         assertEquals(IncidentStatus.IN_PROGRESS, reloadedIncident.getStatus());
         assertEquals("T-001", reloadedIncident.getAssignedTeam().getTeamId());
         assertEquals(reloadedTeams.get(0), reloadedIncident.getAssignedTeam());
+    }
+
+    @Test
+    void savesAndUpdatesTeamsWithoutLosingTheirCapabilities() throws IOException {
+        FileManager fileManager = new FileManager(temporaryDirectory);
+        RescueTeam team = new RescueTeam("T-TEAM-SAVE", "Bird Rescue", 2);
+        team.addSupportedAnimalCategory("Bird");
+        team.addRescueSkill("Climbing");
+        team.addEquipment(new Equipment(
+                "E-TEAM-SAVE",
+                "Animal Carrier",
+                "Safe animal transport",
+                2
+        ));
+        team.addTeamMember(new main.model.RescueTeamMember(
+                "M-TEAM-SAVE",
+                "Alex",
+                "Rescuer",
+                "+94770000000"
+        ));
+
+        fileManager.saveTeam(team);
+        team.assignIncident();
+        fileManager.updateTeam(team);
+
+        RescueTeam reloaded = new FileManager(temporaryDirectory)
+                .loadTeams().get(0);
+        assertEquals(1, reloaded.getCurrentWorkload());
+        assertEquals(main.model.TeamStatus.ASSIGNED, reloaded.getTeamStatus());
+        assertTrue(reloaded.supportsAnimalCategory("bird"));
+        assertTrue(reloaded.hasRescueSkill("climbing"));
+        assertTrue(reloaded.hasEquipment("Animal Carrier"));
+        assertEquals(1, reloaded.getTeamMembers().size());
+
+        assertThrows(
+                main.exception.InvalidTeamException.class,
+                () -> fileManager.saveTeam(team)
+        );
     }
 
     @Test

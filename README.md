@@ -2,6 +2,8 @@
 
 ## Run the console application
 
+Requires JDK 25. Maven compilation targets Java 25.
+
 From the project directory, compile and start the application:
 
 ```powershell
@@ -15,8 +17,9 @@ without closing the application.
 
 If `data\teams.csv` and `data\incidents.csv` exist, the application loads their
 records at startup. New incidents, assignments, and status changes are saved
-through `FileManager`; rescue teams registered from the menu are available for
-the current application session.
+through `FileManager`. Rescue teams registered from the menu are saved to
+`data\teams.csv` and remain available after restart. Team workload is persisted
+when incidents are assigned or completed/rejected.
 
 ## Run the tests
 

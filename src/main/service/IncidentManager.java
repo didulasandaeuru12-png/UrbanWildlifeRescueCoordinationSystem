@@ -202,9 +202,41 @@ public class IncidentManager {
             IncidentStatus status
     ) {
         RescueIncident incident = getIncident(incidentId);
-        incident.updateStatus(status);
-        validateIncident(incident);
-        return incident;
+        IncidentStatus previousStatus = incident.getStatus();
+        RescueTeam assignedTeam = incident.getAssignedTeam();
+        boolean releasesTeam = assignedTeam != null
+                && previousStatus != IncidentStatus.COMPLETED
+                && previousStatus != IncidentStatus.REJECTED
+                && (status == IncidentStatus.COMPLETED
+                || status == IncidentStatus.REJECTED);
+
+        if (!releasesTeam) {
+            incident.updateStatus(status);
+            validateIncident(incident);
+            return incident;
+        }
+
+        synchronized (assignedTeam) {
+            int previousWorkload = assignedTeam.getCurrentWorkload();
+            main.model.TeamStatus previousTeamStatus =
+                    assignedTeam.getTeamStatus();
+            try {
+                incident.updateStatus(status);
+                if (!assignedTeam.completeIncident()) {
+                    throw new IllegalStateException(
+                            "Assigned team workload is inconsistent for incident '"
+                                    + incidentId + "'."
+                    );
+                }
+                validateIncident(incident);
+                return incident;
+            } catch (RuntimeException exception) {
+                incident.setStatus(previousStatus);
+                assignedTeam.setCurrentWorkload(previousWorkload);
+                assignedTeam.setTeamStatus(previousTeamStatus);
+                throw exception;
+            }
+        }
     }
 
     public synchronized RescueIncident updateAnimalCondition(

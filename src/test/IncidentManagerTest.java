@@ -247,6 +247,8 @@ class IncidentManagerTest {
                 IncidentStatus.COMPLETED
         );
         assertEquals(IncidentStatus.COMPLETED, completed.getStatus());
+        assertEquals(0, team.getCurrentWorkload());
+        assertEquals(main.model.TeamStatus.AVAILABLE, team.getTeamStatus());
     }
 
     @Test
