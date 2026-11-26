@@ -67,6 +67,7 @@ UrbanWildlifeRescueCoordinationSystem/
 ├── data/
 │   ├── incidents.csv       # Created/used when incident data is persisted
 │   ├── teams.csv           # Created/used when team data is persisted
+│   ├── users.csv           # Reserved; user authentication is not implemented
 │   └── reports/            # Generated text reports
 ├── docs/
 │   └── TEST_REPORT.md
@@ -92,10 +93,12 @@ workflow.
 
 - JDK 25 (the project compiles with Java release 25).
 - Apache Maven installed and available as `mvn` on `PATH`.
-- A terminal opened in the project root.
+- A terminal opened in the project root when building or running from source.
 
-No CSV files are required to start with an empty system. If CSV files exist,
-they are loaded at startup.
+The packaged runnable JAR requires Java 25 to run. Building from source or
+running tests additionally requires JDK 25 and Apache Maven. The incident and
+team CSV files must contain their expected header rows; header-only files start
+the application with no existing records. `users.csv` is currently unused.
 
 ## 7. Maven setup
 
@@ -115,12 +118,21 @@ mvn clean test
 
 ## 8. How to run the application
 
-From the project root:
+Build the executable JAR from the project root:
 
 ```powershell
-mvn compile
-java -cp target\classes main.Main
+mvn clean package
 ```
+
+Run the packaged application from the project root so its relative `data`
+directory is found:
+
+```powershell
+java -jar target\urban-wildlife-rescue-coordination-system-1.0-SNAPSHOT.jar
+```
+
+The application has no third-party runtime dependencies. A Java 25 runtime is
+enough to run the packaged JAR; Maven and a JDK are needed to build or test it.
 
 The main menu offers:
 

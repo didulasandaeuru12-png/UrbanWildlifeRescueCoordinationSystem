@@ -28,3 +28,8 @@ bin/
 
 ### Mac OS ###
 .DS_Store
+
+### Java / IDE build output ###
+/target/
+.idea/
+*.iml
