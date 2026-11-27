@@ -24,15 +24,19 @@ and file-based persistence.
 - Report incidents involving birds, reptiles, and mammals.
 - Validate animal details, location, count, danger indication, requirements,
   and reporter contact information.
+- Verify reporter phone numbers with a six-digit console demo OTP before saving.
 - Assign a unique incident ID and calculate priority automatically.
-- Sort and view incidents by priority or pending status.
+- Filter and view incidents by priority or pending status.
 - Register rescue teams with supported animal categories, skills, equipment,
   and simultaneous-incident capacity.
 - Search for suitable teams and rank matches by workload and capacity.
+- List all currently available rescue teams.
 - Assign a selected team and track team workload and incident status.
 - Save and reload incident and team CSV data.
 - Generate completed, pending, assigned/in-progress, and priority-summary
-  report files in `data/reports`.
+  report files in `data/reports`, optionally filtered to one report date and
+  displayed in the console.
+- Confirm status changes and record a reason when rejecting a task.
 - Process reports, priority calculations, and team searches using an
   `ExecutorService`; the console application shuts it down on exit.
 - Report validation, matching, and file errors with meaningful exceptions and
@@ -65,9 +69,9 @@ UrbanWildlifeRescueCoordinationSystem/
 ├── pom.xml
 ├── README.md
 ├── data/
-│   ├── incidents.csv       # Created/used when incident data is persisted
-│   ├── teams.csv           # Created/used when team data is persisted
-│   ├── users.csv           # Reserved; user authentication is not implemented
+│   ├── incidents.csv       # Sample incidents; updated by the app
+│   ├── teams.csv           # Sample teams; updated by the app
+│   ├── users.csv           # Login accounts (salted password hashes)
 │   └── reports/            # Generated text reports
 ├── docs/
 │   └── TEST_REPORT.md
@@ -84,10 +88,11 @@ UrbanWildlifeRescueCoordinationSystem/
     └── test/               # JUnit 5 tests
 ```
 
-The active console interface is the shared main menu. `AuthService`,
-`User`/role classes, and the role-specific `CoordinatorMenu`, `StaffMenu`, and
-`TeamMemberMenu` are currently scaffolding and are not part of the active
-workflow.
+At startup, choose public incident reporting to continue without logging in,
+or choose staff/rescue login. `AuthService` checks salted PBKDF2 password
+hashes in `data/users.csv` and identifies the account role. Public reporters
+see only incident reporting and exit options. The current CLI still presents
+a shared menu to all authenticated roles.
 
 ## 6. Prerequisites
 
@@ -97,8 +102,19 @@ workflow.
 
 The packaged runnable JAR requires Java 25 to run. Building from source or
 running tests additionally requires JDK 25 and Apache Maven. The incident and
-team CSV files must contain their expected header rows; header-only files start
-the application with no existing records. `users.csv` is currently unused.
+team CSV files include sample records so you can explore the menus and team
+matching immediately. Back up or clear these examples before using the files
+for real rescue records. The user CSV stores usernames, Base64-encoded salts,
+PBKDF2-HMAC-SHA256 password hashes and roles. The included demo accounts are:
+
+| Username | Password | Role |
+| --- | --- | --- |
+| `staff` | `Staff123!` | Organization staff |
+| `coordinator` | `Coordinator123!` | Rescue coordinator |
+| `member` | `Member123!` | Rescue team member |
+
+Replace these demo accounts before using the application with real users. The
+console currently reads the password as visible text.
 
 ## 7. Maven setup
 
@@ -170,22 +186,25 @@ exactly.
 
 ### `data/incidents.csv`
 
-Header:
+Header (older files with the original 14 columns are still accepted):
 
 ```text
-incidentId,animalId,animalType,species,animalAge,animalCondition,location,animalCount,immediateDanger,specialRequirements,reporterContact,priority,status,assignedTeamId
+incidentId,animalId,animalType,species,animalAge,animalCondition,location,animalCount,immediateDanger,specialRequirements,reporterContact,priority,status,assignedTeamId,reportedDate,rejectionReason
 ```
 
 Example:
 
 ```csv
-INC-000001,A-000001,Bird,Hornbill,2,Injured,"Colombo, 07",1,true,skill:climbing,+94771234567,CRITICAL,PENDING_ASSIGNMENT,
+INC-000001,A-000001,Bird,Hornbill,2,Injured,"Colombo, 07",1,true,skill:climbing,+94771234567,CRITICAL,PENDING_ASSIGNMENT,,2026-11-27,
 ```
 
 `animalType` is `Bird`, `Reptile`, or `Mammal`. `immediateDanger` is `true` or
 `false`. Priority and status values may be stored as enum names or recognized
 display values. Leave `assignedTeamId` empty while the incident is unassigned;
 otherwise it must reference a team in `teams.csv`.
+`reportedDate` uses `YYYY-MM-DD` and supports date-filtered reports. `rejectionReason`
+stores the explanation entered when an assigned task is rejected. The OTP shown
+in the console is for coursework demonstration and does not send an SMS.
 
 ### `data/teams.csv`
 

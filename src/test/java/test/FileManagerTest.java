@@ -479,7 +479,8 @@ class FileManagerTest {
         assertEquals(IncidentStatus.IN_PROGRESS, restoredIncidents.get(0).getStatus());
         assertEquals("T-ROUND", restoredIncidents.get(0).getAssignedTeam().getTeamId());
         assertEquals(IncidentStatus.PENDING_ASSIGNMENT, restoredIncidents.get(1).getStatus());
-        assertEquals(INCIDENT_HEADER, Files.readAllLines(incidents).get(0));
+        assertEquals(INCIDENT_HEADER + ",reportedDate,rejectionReason",
+                Files.readAllLines(incidents).get(0));
         assertEquals(TEAM_HEADER, Files.readAllLines(teams).get(0));
     }
 

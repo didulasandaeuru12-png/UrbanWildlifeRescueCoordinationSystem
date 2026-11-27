@@ -36,6 +36,8 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.locks.ReentrantLock;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 
 public class FileManager {
     private static final List<String> INCIDENT_HEADERS = List.of(
@@ -52,8 +54,15 @@ public class FileManager {
             "reporterContact",
             "priority",
             "status",
-            "assignedTeamId"
+            "assignedTeamId",
+            "reportedDate",
+            "rejectionReason"
     );
+    private static final List<String> LEGACY_INCIDENT_HEADERS =
+            List.of("incidentId", "animalId", "animalType", "species",
+                    "animalAge", "animalCondition", "location", "animalCount",
+                    "immediateDanger", "specialRequirements", "reporterContact",
+                    "priority", "status", "assignedTeamId");
 
     private static final List<String> TEAM_HEADERS = List.of(
             "teamId",
@@ -143,6 +152,17 @@ public class FileManager {
                         status,
                         assignedTeam
                 );
+                if (fields.size() > 14 && !fields.get(14).isBlank()) {
+                    try {
+                        incident.setReportedDate(LocalDate.parse(fields.get(14)));
+                    } catch (DateTimeParseException exception) {
+                        throw invalidRecord("field 'reportedDate' must use YYYY-MM-DD",
+                                lineNumber, exception);
+                    }
+                }
+                if (fields.size() > 15) {
+                    incident.setRejectionReason(fields.get(15));
+                }
                 incidentValidator.validateReport(
                         incident.getAnimal(),
                         incident.getLocation(),
@@ -446,9 +466,9 @@ public class FileManager {
                 }
                 if (rows.isEmpty()) {
                     validateHeaders(fields, expectedHeaders, csvPath, dataType);
-                } else if (fields.size() != expectedHeaders.size()) {
+                } else if (fields.size() != rows.get(0).size()) {
                     throw new InvalidCsvDataException(
-                            "Expected " + expectedHeaders.size() + " columns for "
+                            "Expected " + rows.get(0).size() + " columns for "
                                     + dataType + " data in " + csvPath + " at line "
                                     + lineNumber + " but found " + fields.size() + "."
                     );
@@ -481,7 +501,10 @@ public class FileManager {
         for (String header : actualHeaders) {
             normalizedHeaders.add(header.trim());
         }
-        if (!normalizedHeaders.equals(expectedHeaders)) {
+        boolean validHeaders = normalizedHeaders.equals(expectedHeaders)
+                || ("incident".equals(dataType)
+                && normalizedHeaders.equals(LEGACY_INCIDENT_HEADERS));
+        if (!validHeaders) {
             throw new InvalidCsvDataException(
                     "Invalid " + dataType + " CSV headers in " + csvPath
                             + ". Expected: " + String.join(",", expectedHeaders)
@@ -968,7 +991,9 @@ public class FileManager {
                         incident.getStatus().name(),
                         incident.getAssignedTeam() == null
                                 ? ""
-                                : incident.getAssignedTeam().getTeamId()
+                                : incident.getAssignedTeam().getTeamId(),
+                        incident.getReportedDate().toString(),
+                        incident.getRejectionReason()
                 );
 
                 List<String> escapedFields = new ArrayList<>(fields.size());

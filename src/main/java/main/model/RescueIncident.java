@@ -1,6 +1,7 @@
 package main.model;
 
 import java.util.Objects;
+import java.time.LocalDate;
 
 public class RescueIncident {
     private String incidentId;
@@ -13,6 +14,8 @@ public class RescueIncident {
     private Priority priority;
     private IncidentStatus status;
     private RescueTeam assignedTeam;
+    private LocalDate reportedDate = LocalDate.now();
+    private String rejectionReason = "";
 
     public RescueIncident(
             String incidentId,
@@ -258,6 +261,28 @@ public class RescueIncident {
         return assignedTeam;
     }
 
+    public synchronized LocalDate getReportedDate() {
+        return reportedDate;
+    }
+
+    public synchronized void setReportedDate(LocalDate reportedDate) {
+        if (reportedDate == null) {
+            throw new IllegalArgumentException("Reported date cannot be null.");
+        }
+        this.reportedDate = reportedDate;
+    }
+
+    public synchronized String getRejectionReason() {
+        return rejectionReason;
+    }
+
+    public synchronized void setRejectionReason(String rejectionReason) {
+        if (rejectionReason == null) {
+            throw new IllegalArgumentException("Rejection reason cannot be null.");
+        }
+        this.rejectionReason = rejectionReason.trim();
+    }
+
     public synchronized void setAssignedTeam(RescueTeam assignedTeam) {
         if (assignedTeam != null
                 && (status == IncidentStatus.COMPLETED
@@ -278,8 +303,11 @@ public class RescueIncident {
                 + ", Special Requirements: "
                 + (specialRequirements.isEmpty() ? "None" : specialRequirements)
                 + ", Reporter Contact: " + reporterContact
+                + ", Reported Date: " + reportedDate
                 + ", Priority: " + priority
                 + ", Status: " + status
+                + (rejectionReason.isEmpty() ? ""
+                : ", Rejection Reason: " + rejectionReason)
                 + ", Assigned Team: "
                 + (assignedTeam == null ? "None" : assignedTeam);
     }

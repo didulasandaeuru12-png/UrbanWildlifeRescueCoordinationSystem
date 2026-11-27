@@ -1,0 +1,4 @@
+username,passwordSalt,passwordHash,role
+staff,c3RhZmYtc2FsdC0xMjM0NQ==,8rlhTX/RwOlqHo0ad8Hx91txl+ffQY0JXuTbo+rR7U4=,ORGANIZATION_STAFF
+coordinator,Y29vcmQtc2FsdC0xMjM0NQ==,KdWHsuIKpnctKhWw96sOdJ2d1q7fDPpNuwhf90hdbTc=,RESCUE_COORDINATOR
+member,bWVtYmVyLXNhbHQtMTIzNDU=,GMlppIqFQ2/FPMQtFVDO8/np4wT8SPNYu4Ni6zAypFM=,RESCUE_TEAM_MEMBER

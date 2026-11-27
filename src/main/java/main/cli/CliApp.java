@@ -9,6 +9,7 @@ import main.service.PriorityCalculator;
 import main.service.ReportGenerator;
 import main.service.RescueTeamManager;
 import main.service.TeamMatcher;
+import main.service.OtpService;
 
 import java.io.BufferedReader;
 import java.io.PrintStream;
@@ -25,6 +26,7 @@ public class CliApp {
     private final TeamMatcher teamMatcher;
     private final ReportGenerator reportGenerator;
     private final FileManager fileManager;
+    private final OtpService otpService;
 
     public CliApp(
             BufferedReader reader,
@@ -36,10 +38,26 @@ public class CliApp {
             ReportGenerator reportGenerator,
             FileManager fileManager
     ) {
+        this(reader, console, incidentManager, priorityCalculator,
+                rescueTeamManager, teamMatcher, reportGenerator, fileManager,
+                new OtpService());
+    }
+
+    public CliApp(
+            BufferedReader reader,
+            PrintStream console,
+            IncidentManager incidentManager,
+            PriorityCalculator priorityCalculator,
+            RescueTeamManager rescueTeamManager,
+            TeamMatcher teamMatcher,
+            ReportGenerator reportGenerator,
+            FileManager fileManager,
+            OtpService otpService
+    ) {
         if (reader == null || console == null || incidentManager == null
                 || priorityCalculator == null || rescueTeamManager == null
                 || teamMatcher == null || reportGenerator == null
-                || fileManager == null) {
+                || fileManager == null || otpService == null) {
             throw new IllegalArgumentException(
                     "Application dependencies cannot be null."
             );
@@ -52,6 +70,7 @@ public class CliApp {
         this.teamMatcher = teamMatcher;
         this.reportGenerator = reportGenerator;
         this.fileManager = fileManager;
+        this.otpService = otpService;
     }
 
     public static CliApp createDefault(
@@ -101,21 +120,35 @@ public class CliApp {
     }
 
     public void run() {
+        runMenu(false);
+    }
+
+    public void runPublicReporter() {
+        runMenu(true);
+    }
+
+    private void runMenu(boolean publicReporter) {
         try (IncidentProcessor incidentProcessor = new IncidentProcessor(
                 incidentManager,
                 priorityCalculator,
                 teamMatcher,
                 2
         )) {
-            new MainMenu(
+            MainMenu mainMenu = new MainMenu(
                     new ConsoleInput(reader, console),
                     new ConsoleOutput(console),
                     incidentManager,
                     rescueTeamManager,
                     incidentProcessor,
                     reportGenerator,
-                    fileManager
-            ).run();
+                    fileManager,
+                    otpService
+            );
+            if (publicReporter) {
+                mainMenu.runPublicReporter();
+            } else {
+                mainMenu.run();
+            }
         }
     }
 }

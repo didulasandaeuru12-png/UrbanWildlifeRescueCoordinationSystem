@@ -33,6 +33,13 @@ public class ConsoleOutput {
         output.println("11. Exit");
     }
 
+    public void printPublicReporterMenu() {
+        output.println();
+        output.println("PUBLIC REPORTER");
+        output.println("1. Report New Incident");
+        output.println("2. Exit");
+    }
+
     public void printIncident(RescueIncident incident) {
         output.println(incident.getIncidentSummary());
     }

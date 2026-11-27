@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -46,10 +47,15 @@ public class ReportGenerator {
     }
 
     public Path generateCompletedIncidentsReport() {
+        return generateCompletedIncidentsReport(null);
+    }
+
+    public Path generateCompletedIncidentsReport(LocalDate reportDate) {
         return generateIncidentReport(
                 "Completed Incidents",
                 "completed-incidents",
-                incident -> incident.getStatus() == IncidentStatus.COMPLETED
+                incident -> incident.getStatus() == IncidentStatus.COMPLETED,
+                reportDate
         );
     }
 
@@ -58,10 +64,15 @@ public class ReportGenerator {
     }
 
     public Path generatePendingIncidentsReport() {
+        return generatePendingIncidentsReport(null);
+    }
+
+    public Path generatePendingIncidentsReport(LocalDate reportDate) {
         return generateIncidentReport(
                 "Pending Incidents",
                 "pending-incidents",
-                incident -> incident.getStatus() == IncidentStatus.PENDING_ASSIGNMENT
+                incident -> incident.getStatus() == IncidentStatus.PENDING_ASSIGNMENT,
+                reportDate
         );
     }
 
@@ -70,26 +81,40 @@ public class ReportGenerator {
     }
 
     public Path generateAssignedIncidentsReport() {
+        return generateAssignedIncidentsReport(null);
+    }
+
+    public Path generateAssignedIncidentsReport(LocalDate reportDate) {
         return generateIncidentReport(
                 "Assigned Incidents",
                 "assigned-incidents",
                 incident -> incident.getStatus() == IncidentStatus.ASSIGNED
-                        || incident.getStatus() == IncidentStatus.IN_PROGRESS
+                        || incident.getStatus() == IncidentStatus.IN_PROGRESS,
+                reportDate
         );
     }
 
     public Path generatePrioritySummaryReport() {
+        return generatePrioritySummaryReport(null);
+    }
+
+    public Path generatePrioritySummaryReport(LocalDate reportDate) {
         List<RescueIncident> incidents = incidentManager.getAllIncidents();
         Map<Priority, Integer> counts = new EnumMap<>(Priority.class);
         for (Priority priority : Priority.values()) {
             counts.put(priority, 0);
         }
         for (RescueIncident incident : incidents) {
+            if (reportDate != null && !incident.getReportedDate().equals(reportDate)) {
+                continue;
+            }
             counts.put(incident.getPriority(), counts.get(incident.getPriority()) + 1);
         }
+        int total = counts.values().stream().mapToInt(Integer::intValue).sum();
 
         List<String> lines = new ArrayList<>();
-        lines.add("Incidents included: " + incidents.size());
+        lines.add("Report date: " + (reportDate == null ? "All dates" : reportDate));
+        lines.add("Incidents included: " + total);
         lines.add("");
         for (Priority priority : Priority.values()) {
             lines.add(priority.getDisplayName() + ": " + counts.get(priority));
@@ -100,16 +125,21 @@ public class ReportGenerator {
     private Path generateIncidentReport(
             String title,
             String filenamePrefix,
-            Predicate<RescueIncident> filter
+            Predicate<RescueIncident> filter,
+            LocalDate reportDate
     ) {
         List<RescueIncident> matchingIncidents = new ArrayList<>();
         for (RescueIncident incident : incidentManager.getAllIncidents()) {
-            if (filter.test(incident)) {
+            if (filter.test(incident)
+                    && (reportDate == null
+                    || incident.getReportedDate().equals(reportDate))) {
                 matchingIncidents.add(incident);
             }
         }
 
         List<String> lines = new ArrayList<>();
+        lines.add("Report date: " + (reportDate == null ? "All dates" : reportDate));
+        lines.add("");
         lines.add("Incidents included: " + matchingIncidents.size());
         lines.add("");
         if (matchingIncidents.isEmpty()) {
@@ -145,6 +175,11 @@ public class ReportGenerator {
                 + "   Priority: " + incident.getPriority()
                 + System.lineSeparator()
                 + "   Status: " + incident.getStatus()
+                + System.lineSeparator()
+                + (incident.getRejectionReason().isEmpty() ? ""
+                : "   Rejection reason: " + incident.getRejectionReason()
+                + System.lineSeparator())
+                + "   Reported date: " + incident.getReportedDate()
                 + System.lineSeparator()
                 + "   Assigned team: "
                 + (incident.getAssignedTeam() == null

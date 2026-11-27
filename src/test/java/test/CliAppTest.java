@@ -15,6 +15,7 @@ import main.service.PriorityCalculator;
 import main.service.ReportGenerator;
 import main.service.RescueTeamManager;
 import main.service.TeamMatcher;
+import main.service.OtpService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -62,6 +63,7 @@ class CliAppTest {
                 "",
                 "",
                 "+94770000000",
+                "123456",
                 "11",
                 ""
         );
@@ -76,7 +78,8 @@ class CliAppTest {
                         incidentManager,
                         temporaryDirectory.resolve("reports")
                 ),
-                new FileManager(temporaryDirectory)
+                new FileManager(temporaryDirectory),
+                new OtpService(() -> "123456")
         );
 
         app.run();
@@ -99,7 +102,7 @@ class CliAppTest {
     }
 
     @Test
-    void invalidIncidentIsReportedWithoutSavingOrChangingApplicationState() {
+    void incidentIsNotSavedWhenPhoneOtpVerificationFails() {
         IncidentManager incidentManager = new IncidentManager();
         FileManager fileManager = new FileManager(temporaryDirectory);
         ByteArrayOutputStream consoleBytes = new ByteArrayOutputStream();
@@ -113,7 +116,10 @@ class CliAppTest {
                 "1",
                 "no",
                 "",
-                "invalid-contact",
+                "+94770000000",
+                "000000",
+                "000000",
+                "000000",
                 "2",
                 "11",
                 ""
@@ -129,13 +135,14 @@ class CliAppTest {
                         incidentManager,
                         temporaryDirectory.resolve("reports")
                 ),
-                fileManager
+                fileManager,
+                new OtpService(() -> "123456")
         );
 
         app.run();
 
         assertTrue(consoleBytes.toString(StandardCharsets.UTF_8)
-                .contains("Reporter contact details must contain 7 to 15 digits"));
+                .contains("phone verification failed"));
         assertEquals(0, incidentManager.getIncidentCount());
         assertFalse(Files.exists(temporaryDirectory.resolve("incidents.csv")));
         assertTrue(consoleBytes.toString(StandardCharsets.UTF_8)
@@ -169,8 +176,10 @@ class CliAppTest {
                 "yes",
                 "",
                 "+94770000000",
+                "123456",
                 "2",
                 "3",
+                "1",
                 "4",
                 "T-MENU",
                 "Bird Rescue",
@@ -180,6 +189,7 @@ class CliAppTest {
                 "Carrier:safe animal transport",
                 "5",
                 "6",
+                "1",
                 "INC-000001",
                 "7",
                 "INC-000001",
@@ -187,10 +197,12 @@ class CliAppTest {
                 "8",
                 "INC-000001",
                 "In Progress",
+                "yes",
                 "9",
                 "not-a-number",
                 "7",
                 "4",
+                "",
                 "10",
                 "11",
                 ""
@@ -207,7 +219,8 @@ class CliAppTest {
                 rescueTeamManager,
                 new TeamMatcher(),
                 reportGenerator,
-                fileManager
+                fileManager,
+                new OtpService(() -> "123456")
         );
 
         app.run();
@@ -481,7 +494,9 @@ class CliAppTest {
                 "no",
                 "skill:climbing",
                 "+94770000000",
+                "123456",
                 "6",
+                "1",
                 "INC-000001",
                 "10",
                 "11",
@@ -498,7 +513,8 @@ class CliAppTest {
                         manager,
                         temporaryDirectory.resolve("reports")
                 ),
-                fileManager
+                fileManager,
+                new OtpService(() -> "123456")
         );
 
         app.run();
@@ -639,7 +655,7 @@ class CliAppTest {
         };
         ByteArrayOutputStream consoleBytes = new ByteArrayOutputStream();
         CliApp app = new CliApp(
-                reader("8\nI-STATUS-FAIL\nCompleted\n11\n"),
+                reader("8\nI-STATUS-FAIL\nCompleted\nyes\n11\n"),
                 new PrintStream(consoleBytes),
                 manager,
                 new PriorityCalculator(),
@@ -695,7 +711,7 @@ class CliAppTest {
         fileManager.saveIncident(incident);
 
         CliApp app = new CliApp(
-                reader("8\nI-COMPLETE\nCompleted\n11\n"),
+                reader("8\nI-COMPLETE\nCompleted\nyes\n11\n"),
                 new PrintStream(new ByteArrayOutputStream()),
                 manager,
                 new PriorityCalculator(),

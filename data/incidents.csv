@@ -1,1 +1,7 @@
-incidentId,animalId,animalType,species,animalAge,animalCondition,location,animalCount,immediateDanger,specialRequirements,reporterContact,priority,status,assignedTeamId
+incidentId,animalId,animalType,species,animalAge,animalCondition,location,animalCount,immediateDanger,specialRequirements,reporterContact,priority,status,assignedTeamId,reportedDate,rejectionReason
+INC-1001,AN-1001,Bird,owl,2,INJURED,Victoria Park Colombo,1,true,Transport crate,0771234567,CRITICAL,PENDING_ASSIGNMENT,,2026-11-27,
+INC-1002,AN-1002,Mammal,monkey,4,TRAPPED,Dehiwala Junction,2,false,Protective gloves,0712345678,HIGH,IN_PROGRESS,TEAM-002,2026-11-27,
+INC-1003,AN-1003,Reptile,water monitor,3,DISPLACED,Kirulapone Canal,1,false,Keep clear of traffic,0765550198,MEDIUM,PENDING_ASSIGNMENT,,2026-11-27,
+INC-000001,AN-7C013EFE,Bird,Owl,2,INJURED,Colombo City Centre,1,true,Transport crate,0771234567,CRITICAL,PENDING_ASSIGNMENT,,2026-11-27,
+INC-000002,AN-EC7F15F9,Mammal,Monkey,3,TRAPPED,Dehiwala,2,false,Protective gloves,0712345678,HIGH,PENDING_ASSIGNMENT,,2026-11-27,
+INC-000003,AN-BAD23D3E,Bird,Owl,2,INJURED,Colombo City Centre,1,true,Transport crate,0771234567,CRITICAL,PENDING_ASSIGNMENT,,2026-11-27,
