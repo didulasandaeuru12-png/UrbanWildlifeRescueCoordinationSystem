@@ -1,0 +1,30 @@
+Daily Rescue Summary
+Generated: 2026-11-28T21:00:43.090837500
+====================
+Report date: 2026-11-28
+Incidents included: 2
+
+1. Incident ID: INC-000004
+   Animal: Bird - owl
+   Condition: Displaced
+   Location: ccc
+   Number of animals: 3
+   Immediate danger: No
+   Special requirements: None
+   Priority: Medium
+   Status: Pending Assignment
+   Reported date: 2026-11-28
+   Assigned team: None
+
+2. Incident ID: INC-000005
+   Animal: Bird - Owl
+   Condition: Injured
+   Location: Colombo
+   Number of animals: 1
+   Immediate danger: Yes
+   Special requirements: Transport crate
+   Priority: Critical
+   Status: Pending Assignment
+   Reported date: 2026-11-28
+   Assigned team: None
+

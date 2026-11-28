@@ -1,0 +1,67 @@
+Pending Incidents
+Generated: 2026-11-28T19:05:00.911639200
+=================
+Report date: All dates
+
+Incidents included: 5
+
+1. Incident ID: INC-1001
+   Animal: Bird - owl
+   Condition: Injured
+   Location: Victoria Park Colombo
+   Number of animals: 1
+   Immediate danger: Yes
+   Special requirements: Transport crate
+   Priority: Critical
+   Status: Pending Assignment
+   Reported date: 2026-11-27
+   Assigned team: None
+
+2. Incident ID: INC-1003
+   Animal: Reptile - water monitor
+   Condition: Displaced
+   Location: Kirulapone Canal
+   Number of animals: 1
+   Immediate danger: No
+   Special requirements: Keep clear of traffic
+   Priority: Medium
+   Status: Pending Assignment
+   Reported date: 2026-11-27
+   Assigned team: None
+
+3. Incident ID: INC-000001
+   Animal: Bird - Owl
+   Condition: Injured
+   Location: Colombo City Centre
+   Number of animals: 1
+   Immediate danger: Yes
+   Special requirements: Transport crate
+   Priority: Critical
+   Status: Pending Assignment
+   Reported date: 2026-11-27
+   Assigned team: None
+
+4. Incident ID: INC-000002
+   Animal: Mammal - Monkey
+   Condition: Trapped
+   Location: Dehiwala
+   Number of animals: 2
+   Immediate danger: No
+   Special requirements: Protective gloves
+   Priority: High
+   Status: Pending Assignment
+   Reported date: 2026-11-27
+   Assigned team: None
+
+5. Incident ID: INC-000003
+   Animal: Bird - Owl
+   Condition: Injured
+   Location: Colombo City Centre
+   Number of animals: 1
+   Immediate danger: Yes
+   Special requirements: Transport crate
+   Priority: Critical
+   Status: Pending Assignment
+   Reported date: 2026-11-27
+   Assigned team: None
+
