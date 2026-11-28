@@ -122,6 +122,31 @@ public class ReportGenerator {
         return writeReport("Incident Priority Summary", "priority-summary", lines);
     }
 
+    public Path generateDailySummaryReport(LocalDate reportDate) {
+        if (reportDate == null) {
+            throw new IllegalArgumentException("Report date cannot be null.");
+        }
+        List<RescueIncident> incidentsForDate = new ArrayList<>();
+        for (RescueIncident incident : incidentManager.getAllIncidents()) {
+            if (incident.getReportedDate().equals(reportDate)) {
+                incidentsForDate.add(incident);
+            }
+        }
+        List<String> lines = new ArrayList<>();
+        lines.add("Report date: " + reportDate);
+        lines.add("Incidents included: " + incidentsForDate.size());
+        lines.add("");
+        if (incidentsForDate.isEmpty()) {
+            lines.add("No incidents were reported on this date.");
+        } else {
+            for (int index = 0; index < incidentsForDate.size(); index++) {
+                lines.add(formatIncident(index + 1, incidentsForDate.get(index)));
+                lines.add("");
+            }
+        }
+        return writeReport("Daily Rescue Summary", "daily-summary", lines);
+    }
+
     private Path generateIncidentReport(
             String title,
             String filenamePrefix,

@@ -4,6 +4,7 @@ import main.concurrent.IncidentProcessor;
 import main.io.FileManager;
 import main.model.RescueIncident;
 import main.model.RescueTeam;
+import main.model.Role;
 import main.service.IncidentManager;
 import main.service.PriorityCalculator;
 import main.service.ReportGenerator;
@@ -123,11 +124,26 @@ public class CliApp {
         runMenu(false);
     }
 
+    public void run(Role role) {
+        runSession(role);
+    }
+
+    public boolean runSession(Role role) {
+        if (role == null) {
+            throw new IllegalArgumentException("User role cannot be null.");
+        }
+        if (role == Role.PUBLIC_MEMBER) {
+            runMenu(true);
+            return false;
+        }
+        return runMenu(false);
+    }
+
     public void runPublicReporter() {
         runMenu(true);
     }
 
-    private void runMenu(boolean publicReporter) {
+    private boolean runMenu(boolean publicReporter) {
         try (IncidentProcessor incidentProcessor = new IncidentProcessor(
                 incidentManager,
                 priorityCalculator,
@@ -149,6 +165,7 @@ public class CliApp {
             } else {
                 mainMenu.run();
             }
+            return mainMenu.wasLoggedOut();
         }
     }
 }

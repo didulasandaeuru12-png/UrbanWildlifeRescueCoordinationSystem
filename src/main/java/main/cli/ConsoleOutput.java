@@ -30,7 +30,9 @@ public class ConsoleOutput {
         output.println("8. Update Incident Status");
         output.println("9. Generate Rescue Report");
         output.println("10. View Pending Incidents");
-        output.println("11. Exit");
+        output.println("11. View Incident Details");
+        output.println("12. Exit");
+        output.println("13. Logout");
     }
 
     public void printPublicReporterMenu() {

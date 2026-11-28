@@ -280,7 +280,7 @@ class CliAppTest {
     void invalidMenuSelectionsAreReportedAndMenuContinues() {
         IncidentManager incidentManager = new IncidentManager();
         ByteArrayOutputStream consoleBytes = new ByteArrayOutputStream();
-        String script = "hello\n12\n\n2\n2\n11\n";
+        String script = "hello\n13\n\n2\n2\n11\n";
         CliApp app = new CliApp(
                 reader(script),
                 new PrintStream(consoleBytes),
@@ -299,7 +299,7 @@ class CliAppTest {
 
         String output = consoleBytes.toString(StandardCharsets.UTF_8);
         assertEquals(3, output.split(
-                "Invalid selection\\. Choose a number from 1 to 11\\.",
+                "Invalid selection\\. Choose a number from 1 to 12\\.",
                 -1
         ).length - 1);
         assertEquals(2, output.split(

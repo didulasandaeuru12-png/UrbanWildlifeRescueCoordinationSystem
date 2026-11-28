@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 public class RescueTeam {
@@ -155,6 +156,59 @@ public class RescueTeam {
         return availableEquipment.add(equipment);
     }
 
+    public synchronized Equipment addEquipment(String name, String usage) {
+        int equipmentNumber = availableEquipment.size() + 1;
+        String equipmentId = teamId + "-E" + equipmentNumber;
+        while (containsEquipmentId(equipmentId)) {
+            equipmentId = teamId + "-E" + ++equipmentNumber;
+        }
+        Equipment equipment = new Equipment(equipmentId, name, usage);
+        addEquipment(equipment);
+        return equipment;
+    }
+
+    public synchronized Optional<Equipment> getEquipmentByName(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            return Optional.empty();
+        }
+        for (Equipment equipment : availableEquipment) {
+            if (equipment.getName().equalsIgnoreCase(name.trim())) {
+                return Optional.of(equipment);
+            }
+        }
+        return Optional.empty();
+    }
+
+    public synchronized boolean updateEquipment(
+            String equipmentId,
+            String name,
+            String usage,
+            int quantity
+    ) {
+        if (equipmentId == null || equipmentId.trim().isEmpty()) {
+            return false;
+        }
+        for (int index = 0; index < availableEquipment.size(); index++) {
+            Equipment existing = availableEquipment.get(index);
+            if (existing.getEquipmentId().equalsIgnoreCase(equipmentId.trim())) {
+                Equipment replacement = new Equipment(
+                        existing.getEquipmentId(), name, usage, quantity);
+                availableEquipment.set(index, replacement);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean containsEquipmentId(String equipmentId) {
+        for (Equipment equipment : availableEquipment) {
+            if (equipment.getEquipmentId().equals(equipmentId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public synchronized boolean removeEquipment(Equipment equipment) {
         return equipment != null && availableEquipment.remove(equipment);
     }
@@ -223,6 +277,23 @@ public class RescueTeam {
             throw new IllegalArgumentException("Team name cannot be empty.");
         }
         this.teamName = teamName.trim();
+    }
+
+
+    public synchronized void updateTeamProfile(
+            String teamName,
+            int maximumSimultaneousIncidents
+    ) {
+        setTeamName(teamName);
+        setMaximumSimultaneousIncidents(maximumSimultaneousIncidents);
+    }
+
+    public synchronized boolean updateAvailableEquipment(Equipment equipment) {
+        return addEquipment(equipment);
+    }
+
+    public synchronized void updateTeamStatus(TeamStatus status) {
+        setTeamStatus(status);
     }
 
     public synchronized Set<RescueTeamMember> getTeamMembers() {

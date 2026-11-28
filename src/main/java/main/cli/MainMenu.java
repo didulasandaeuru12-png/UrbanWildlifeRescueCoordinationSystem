@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.io.IOException;
 import java.nio.file.Files;
 
@@ -42,6 +41,7 @@ public class MainMenu implements Menu {
     private final FileManager fileManager;
     private final OtpService otpService;
     private boolean running;
+    private boolean loggedOut;
 
     public MainMenu(
             ConsoleInput input,
@@ -88,6 +88,7 @@ public class MainMenu implements Menu {
     @Override
     public void run() {
         running = true;
+        loggedOut = false;
         while (running) {
             output.printMenu();
             try {
@@ -104,6 +105,10 @@ public class MainMenu implements Menu {
                 output.printMessage("Error: " + exception.getMessage());
             }
         }
+    }
+
+    public boolean wasLoggedOut() {
+        return loggedOut;
     }
 
     public void runPublicReporter() {
@@ -167,11 +172,19 @@ public class MainMenu implements Menu {
                 viewPendingIncidents();
                 break;
             case 11:
+                viewIncidentDetails();
+                break;
+            case 12:
                 output.printMessage("Goodbye.");
                 running = false;
                 break;
+            case 13:
+                output.printMessage("Logged out.");
+                loggedOut = true;
+                running = false;
+                break;
             default:
-                output.printMessage("Invalid selection. Choose a number from 1 to 11.");
+                output.printMessage("Invalid selection. Choose a number from 1 to 13.");
         }
     }
 
@@ -275,24 +288,49 @@ public class MainMenu implements Menu {
         }
     }
 
+    private void viewIncidentDetails() {
+        String incidentId = input.readRequired("Incident ID: ");
+        RescueIncident incident = incidentManager.getIncident(incidentId);
+        output.printMessage("Incident details:");
+        output.printIncident(incident);
+        if (incident.getAssignedTeam() != null) {
+            output.printMessage("Assigned team:");
+            output.printTeam(incident.getAssignedTeam());
+        }
+    }
+
     private void viewIncidentsByPriority() {
-        output.printMessage("Filter priority: 1. All  2. Critical  3. High"
-                + "  4. Medium  5. Low");
+        List<RescueIncident> unresolved = new ArrayList<>();
+        for (RescueIncident incident : incidentManager.getAllIncidents()) {
+            if (incident.getStatus() != IncidentStatus.COMPLETED
+                    && incident.getStatus() != IncidentStatus.REJECTED) {
+                unresolved.add(incident);
+            }
+        }
+        for (Future<RescueIncident> future :
+                incidentProcessor.calculatePriorities(unresolved)) {
+            await(future);
+        }
+        if (unresolved.isEmpty()) {
+            output.printMessage("There are no unresolved incidents to display.");
+            return;
+        }
+        output.printMessage("Filter unresolved incidents: 1. Critical  2. High");
         int filter;
         do {
             filter = input.readMenuSelection();
-            if (filter < 1 || filter > 5) {
-                output.printMessage("Choose a priority filter from 1 to 5.");
+            if (filter < 1 || filter > 2) {
+                output.printMessage("Choose Critical (1) or High (2).");
             }
-        } while (filter < 1 || filter > 5);
-        Priority selected = filter == 1 ? null : Priority.values()[filter - 2];
+        } while (filter < 1 || filter > 2);
+        Priority selected = filter == 1 ? Priority.CRITICAL : Priority.HIGH;
         List<RescueIncident> incidents = incidentManager.getIncidentsByPriority();
-        if (incidents.isEmpty()) {
-            output.printMessage("There are no incidents to display.");
-            return;
-        }
         boolean found = false;
         for (RescueIncident incident : incidents) {
+            if (incident.getStatus() == IncidentStatus.COMPLETED
+                    || incident.getStatus() == IncidentStatus.REJECTED) {
+                continue;
+            }
             if (selected != null && incident.getPriority() != selected) {
                 continue;
             }
@@ -389,64 +427,52 @@ public class MainMenu implements Menu {
     }
 
     private void searchSuitableTeams() {
-        output.printMessage("1. Search suitable teams for an incident"
-                + "  2. List all available teams");
-        int mode;
-        do {
-            mode = input.readMenuSelection();
-            if (mode < 1 || mode > 2) {
-                output.printMessage("Choose 1 or 2.");
+        List<RescueTeam> availableTeams = new ArrayList<>();
+        for (RescueTeam team : rescueTeamManager.getAllTeams()) {
+            if (team.isAvailable()) {
+                availableTeams.add(team);
             }
-        } while (mode < 1 || mode > 2);
-        if (mode == 2) {
-            List<RescueTeam> availableTeams = new ArrayList<>();
-            for (RescueTeam team : rescueTeamManager.getAllTeams()) {
-                if (team.isAvailable()) {
-                    availableTeams.add(team);
-                }
-            }
-            if (availableTeams.isEmpty()) {
-                output.printMessage("No available rescue teams found.");
-                return;
-            }
-            for (RescueTeam team : availableTeams) {
-                output.printTeam(team);
-            }
-            return;
         }
-        List<RescueIncident> pendingIncidents = getPendingIncidents();
-        if (pendingIncidents.isEmpty()) {
-            output.printMessage("There are no pending incidents to search.");
-            return;
-        }
-        String incidentId = input.readRequired("Incident ID: ");
-        RescueIncident incident = incidentManager.getIncident(incidentId);
-        if (incident.getStatus() != IncidentStatus.PENDING_ASSIGNMENT
-                || incident.getAssignedTeam() != null) {
-            throw new IllegalStateException(
-                    "Only unassigned pending incidents can be searched."
-            );
-        }
-
-        IncidentProcessor.TeamSearchResult result = await(
-                incidentProcessor.searchSuitableTeams(
-                        List.of(incident),
-                        rescueTeamManager.getAllTeams()
-                ).get(0)
-        );
-        List<RescueTeam> matches = result.getSuitableTeams();
-        if (matches.isEmpty()) {
+        if (availableTeams.isEmpty()) {
             output.printMessage("No suitable rescue teams found.");
             return;
         }
-        output.printMessage("Suitable rescue teams for " + incidentId + ":");
-        for (RescueTeam team : matches) {
+        output.printMessage("Available rescue teams:");
+        for (RescueTeam team : availableTeams) {
             output.printTeam(team);
         }
     }
 
     private void assignRescueTeam() {
-        String incidentId = input.readRequired("Incident ID: ");
+        List<RescueIncident> pendingIncidents = getPendingIncidents();
+        pendingIncidents.sort((first, second) -> Integer.compare(
+                first.getPriority().ordinal(), second.getPriority().ordinal()));
+        if (pendingIncidents.isEmpty()) {
+            output.printMessage("There are no pending incidents to assign.");
+            return;
+        }
+        output.printMessage("Pending incidents in priority order:");
+        for (RescueIncident pending : pendingIncidents) {
+            output.printMessage(pending.getPriority() + " | "
+                    + pending.getIncidentId() + " | " + pending.getLocation());
+        }
+        String incidentId = input.readRequired("Incident ID to assign: ");
+        RescueIncident incident = incidentManager.getIncident(incidentId);
+        if (incident.getStatus() != IncidentStatus.PENDING_ASSIGNMENT
+                || incident.getAssignedTeam() != null) {
+            throw new IllegalStateException(
+                    "Only unassigned pending incidents can be assigned.");
+        }
+        List<RescueTeam> matches = await(incidentProcessor.searchSuitableTeams(
+                List.of(incident), rescueTeamManager.getAllTeams()).get(0))
+                .getSuitableTeams();
+        if (matches.isEmpty()) {
+            output.printMessage("No suitable team is available. The incident "
+                    + "remains Pending Assignment.");
+            return;
+        }
+        output.printMessage("Suitable available teams:");
+        for (RescueTeam match : matches) output.printTeam(match);
         String teamId = input.readRequired("Team ID to assign: ");
         RescueTeam team = rescueTeamManager.findTeam(teamId)
                 .orElseThrow(() -> new IllegalArgumentException(
@@ -475,9 +501,29 @@ public class MainMenu implements Menu {
     }
 
     private void updateIncidentStatus() {
-        String incidentId = input.readRequired("Incident ID: ");
+        List<RescueIncident> assignedIncidents = new ArrayList<>();
+        for (RescueIncident incident : incidentManager.getAllIncidents()) {
+            if (incident.getAssignedTeam() != null
+                    && incident.getStatus() != IncidentStatus.COMPLETED
+                    && incident.getStatus() != IncidentStatus.REJECTED) {
+                assignedIncidents.add(incident);
+            }
+        }
+        if (assignedIncidents.isEmpty()) {
+            output.printMessage("There are no assigned tasks to update.");
+            return;
+        }
+        output.printMessage("Assigned rescue tasks:");
+        for (RescueIncident assigned : assignedIncidents) {
+            output.printIncident(assigned);
+        }
+        String incidentId = input.readRequired("Incident ID to update: ");
         IncidentStatus status = input.readIncidentStatus();
         RescueIncident incident = incidentManager.getIncident(incidentId);
+        if (incident.getAssignedTeam() == null) {
+            throw new IllegalStateException(
+                    "Only an assigned rescue task can be updated.");
+        }
         IncidentStatus previousStatus = incident.getStatus();
         RescueTeam assignedTeam = incident.getAssignedTeam();
         String previousRejectionReason = incident.getRejectionReason();
@@ -531,35 +577,10 @@ public class MainMenu implements Menu {
     }
 
     private void generateRescueReport() {
-        output.printMessage("Choose report: 1. Completed  2. Pending"
-                + "  3. Assigned/In Progress  4. Priority Summary");
-        int reportSelection;
-        do {
-            reportSelection = input.readMenuSelection();
-            if (reportSelection < 1 || reportSelection > 4) {
-                output.printMessage("Choose a report from 1 to 4.");
-            }
-        } while (reportSelection < 1 || reportSelection > 4);
-
-        LocalDate reportDate = readOptionalReportDate();
-
-        java.nio.file.Path reportPath;
-        switch (reportSelection) {
-            case 1:
-                reportPath = reportGenerator.generateCompletedIncidentsReport(reportDate);
-                break;
-            case 2:
-                reportPath = reportGenerator.generatePendingIncidentsReport(reportDate);
-                break;
-            case 3:
-                reportPath = reportGenerator.generateAssignedIncidentsReport(reportDate);
-                break;
-            case 4:
-                reportPath = reportGenerator.generatePrioritySummaryReport(reportDate);
-                break;
-            default:
-                throw new IllegalStateException("Unsupported report selection.");
-        }
+        LocalDate reportDate = LocalDate.now();
+        output.printMessage("Generating the rescue summary for " + reportDate + ".");
+        java.nio.file.Path reportPath =
+                reportGenerator.generateDailySummaryReport(reportDate);
         output.printMessage("Report saved to: " + reportPath.toAbsolutePath());
         output.printMessage("--- Report contents ---");
         try {
@@ -571,22 +592,6 @@ public class MainMenu implements Menu {
                     "Report was saved but could not be displayed: " + reportPath,
                     exception
             );
-        }
-    }
-
-    private LocalDate readOptionalReportDate() {
-        while (true) {
-            String value = input.readOptional(
-                    "Report date (YYYY-MM-DD, or blank for all dates): "
-            );
-            if (value.isEmpty()) {
-                return null;
-            }
-            try {
-                return LocalDate.parse(value);
-            } catch (DateTimeParseException exception) {
-                output.printMessage("Enter a valid date in YYYY-MM-DD format.");
-            }
         }
     }
 

@@ -42,6 +42,10 @@ public class RescueTeamManager {
         return team;
     }
 
+    public synchronized RescueTeam addRescueTeam(RescueTeam team) {
+        return registerTeam(team);
+    }
+
     public synchronized Optional<RescueTeam> findTeam(String teamId) {
         if (teamId == null || teamId.trim().isEmpty()) {
             return Optional.empty();

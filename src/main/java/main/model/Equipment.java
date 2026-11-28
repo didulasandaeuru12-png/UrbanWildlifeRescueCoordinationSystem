@@ -49,6 +49,11 @@ public class Equipment {
         available = true;
     }
 
+    public synchronized void updateEquipment(String name, String usage) {
+        setName(name);
+        setUsage(usage);
+    }
+
     public synchronized String getEquipmentId() {
         return equipmentId;
     }

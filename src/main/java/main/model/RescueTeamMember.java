@@ -71,6 +71,11 @@ public class RescueTeamMember {
         this.phoneNumber = phoneNumber.trim();
     }
 
+    public synchronized String getMemberDetails() {
+        return "Member ID: " + memberId + ", Name: " + name
+                + ", Position: " + position + ", Phone: " + phoneNumber;
+    }
+
     @Override
     public synchronized String toString() {
         return name + " (Member ID: " + memberId

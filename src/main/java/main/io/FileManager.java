@@ -16,7 +16,9 @@ import main.model.RescueTeam;
 import main.model.RescueTeamMember;
 import main.model.Reptile;
 import main.model.TeamStatus;
+import main.service.IncidentManager;
 import main.service.IncidentValidator;
+import main.service.ReportGenerator;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -31,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.locks.ReentrantLock;
@@ -81,6 +84,9 @@ public class FileManager {
     private final Path dataDirectory;
     private final Map<String, RescueTeam> loadedTeams = new LinkedHashMap<>();
     private final IncidentValidator incidentValidator = new IncidentValidator();
+    private String documentId = "";
+    private String documentName = "";
+    private LocalDate generatedDate;
 
     public FileManager() {
         this(Path.of("data"));
@@ -95,6 +101,10 @@ public class FileManager {
 
     public List<RescueIncident> loadIncidents() {
         return loadIncidents(dataDirectory.resolve("incidents.csv"));
+    }
+
+    public List<RescueIncident> loadExistingIncidentFromCSV() {
+        return loadIncidents();
     }
 
     public synchronized List<RescueIncident> loadIncidents(Path csvPath) {
@@ -196,6 +206,10 @@ public class FileManager {
         saveIncident(dataDirectory.resolve("incidents.csv"), incident);
     }
 
+    public void saveNewIncident(RescueIncident incident) {
+        saveIncident(incident);
+    }
+
     public synchronized void saveIncident(
             Path csvPath,
             RescueIncident incident
@@ -295,6 +309,10 @@ public class FileManager {
 
     public List<RescueTeam> loadTeams() {
         return loadTeams(dataDirectory.resolve("teams.csv"));
+    }
+
+    public List<RescueTeam> loadRescueTeamInfoFromCSV() {
+        return loadTeams();
     }
 
     public synchronized List<RescueTeam> loadTeams(Path csvPath) {
@@ -400,6 +418,85 @@ public class FileManager {
 
     public void updateTeam(RescueTeam team) {
         updateTeam(dataDirectory.resolve("teams.csv"), team);
+    }
+
+    public Path generateCompletedIncidentReport() {
+        Path report = createReportGenerator().generateCompletedIncidentReport();
+        rememberReport(report);
+        return report;
+    }
+
+    public Path generatePendingIncidentReport() {
+        Path report = createReportGenerator().generatePendingIncidentReport();
+        rememberReport(report);
+        return report;
+    }
+
+    public List<String> viewReport(Path reportPath) {
+        Path safePath = validateReportPath(reportPath);
+        try {
+            return Files.readAllLines(safePath, StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new FileOperationException(
+                    "Could not read report file " + safePath + ".", exception);
+        }
+    }
+
+    public boolean deleteReport(Path reportPath) {
+        Path safePath = validateReportPath(reportPath);
+        try {
+            return Files.deleteIfExists(safePath);
+        } catch (IOException exception) {
+            throw new FileOperationException(
+                    "Could not delete report file " + safePath + ".", exception);
+        }
+    }
+
+    public synchronized String getDocumentId() {
+        return documentId;
+    }
+
+    public synchronized String getDocumentName() {
+        return documentName;
+    }
+
+    public synchronized LocalDate getGeneratedDate() {
+        return generatedDate;
+    }
+
+    private ReportGenerator createReportGenerator() {
+        Path teamsFile = dataDirectory.resolve("teams.csv");
+        if (Files.exists(teamsFile)) {
+            loadTeams(teamsFile);
+        }
+        IncidentManager manager = new IncidentManager();
+        Path incidentsFile = dataDirectory.resolve("incidents.csv");
+        if (Files.exists(incidentsFile)) {
+            for (RescueIncident incident : loadIncidents(incidentsFile)) {
+                manager.addIncident(incident);
+            }
+        }
+        return new ReportGenerator(manager, dataDirectory.resolve("reports"));
+    }
+
+    private synchronized void rememberReport(Path reportPath) {
+        documentId = UUID.randomUUID().toString();
+        documentName = reportPath.getFileName().toString();
+        generatedDate = LocalDate.now();
+    }
+
+    private Path validateReportPath(Path reportPath) {
+        if (reportPath == null) {
+            throw new IllegalArgumentException("Report path cannot be null.");
+        }
+        Path reportsDirectory = dataDirectory.resolve("reports")
+                .toAbsolutePath().normalize();
+        Path normalizedPath = reportPath.toAbsolutePath().normalize();
+        if (!normalizedPath.startsWith(reportsDirectory)) {
+            throw new IllegalArgumentException(
+                    "Report operations are limited to the reports directory.");
+        }
+        return normalizedPath;
     }
 
     public synchronized void updateTeam(Path csvPath, RescueTeam team) {

@@ -75,6 +75,20 @@ public class RescueIncident {
                 && status != null;
     }
 
+
+    public synchronized void reportIncident() {
+        if (!validateIncident()) {
+            throw new IllegalStateException(
+                    "Cannot report an incomplete or invalid incident."
+            );
+        }
+    }
+
+
+    public synchronized String viewIncident() {
+        return getIncidentSummary();
+    }
+
     public synchronized void assignTeam(RescueTeam team) {
         if (team == null) {
             throw new IllegalArgumentException("Assigned rescue team cannot be null.");
@@ -127,6 +141,10 @@ public class RescueIncident {
         }
 
         setStatus(newStatus);
+    }
+
+    public synchronized void updateStatus(String newStatus) {
+        updateStatus(IncidentStatus.fromString(newStatus));
     }
 
     public synchronized AnimalCondition getAnimalCondition() {

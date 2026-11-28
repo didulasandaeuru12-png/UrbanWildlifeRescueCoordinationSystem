@@ -17,6 +17,34 @@ public abstract class Animal {
 
     public abstract String getAnimalType();
 
+    public static Animal addAnimalType(
+            String animalType,
+            String animalId,
+            String species,
+            int age,
+            AnimalCondition condition
+    ) {
+        if (animalType == null) {
+            throw new IllegalArgumentException("Animal type cannot be null.");
+        }
+        switch (animalType.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "bird":
+                return new Bird(animalId, species, age, condition);
+            case "mammal":
+                return new Mammal(animalId, species, age, condition);
+            case "reptile":
+                return new Reptile(animalId, species, age, condition);
+            default:
+                throw new IllegalArgumentException(
+                        "Unsupported animal type: " + animalType);
+        }
+    }
+
+
+    public synchronized AnimalCondition getAnimalCondition() {
+        return condition;
+    }
+
     public synchronized boolean validateAnimal() {
         return animalId != null && !animalId.trim().isEmpty()
                 && species != null && !species.trim().isEmpty()
