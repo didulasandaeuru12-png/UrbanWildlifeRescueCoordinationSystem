@@ -121,7 +121,7 @@ public class CliApp {
     }
 
     public void run() {
-        runMenu(false);
+        runMenu(false, null);
     }
 
     public void run(Role role) {
@@ -133,17 +133,17 @@ public class CliApp {
             throw new IllegalArgumentException("User role cannot be null.");
         }
         if (role == Role.PUBLIC_MEMBER) {
-            runMenu(true);
+            runMenu(true, null);
             return false;
         }
-        return runMenu(false);
+        return runMenu(false, role);
     }
 
     public void runPublicReporter() {
-        runMenu(true);
+        runMenu(true, null);
     }
 
-    private boolean runMenu(boolean publicReporter) {
+    private boolean runMenu(boolean publicReporter, Role role) {
         try (IncidentProcessor incidentProcessor = new IncidentProcessor(
                 incidentManager,
                 priorityCalculator,
@@ -162,6 +162,8 @@ public class CliApp {
             );
             if (publicReporter) {
                 mainMenu.runPublicReporter();
+            } else if (role != null) {
+                mainMenu.run(role);
             } else {
                 mainMenu.run();
             }

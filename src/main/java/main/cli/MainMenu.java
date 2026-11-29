@@ -13,6 +13,7 @@ import main.model.Mammal;
 import main.model.Priority;
 import main.model.RescueIncident;
 import main.model.RescueTeam;
+import main.model.Role;
 import main.model.Reptile;
 import main.model.TeamStatus;
 import main.service.IncidentManager;
@@ -42,6 +43,7 @@ public class MainMenu implements Menu {
     private final OtpService otpService;
     private boolean running;
     private boolean loggedOut;
+    private Role activeRole;
 
     public MainMenu(
             ConsoleInput input,
@@ -87,12 +89,35 @@ public class MainMenu implements Menu {
 
     @Override
     public void run() {
+        activeRole = null;
+        runLoop();
+    }
+
+    public void run(Role role) {
+        if (role == null || role == Role.PUBLIC_MEMBER) {
+            throw new IllegalArgumentException(
+                    "A staff, coordinator, or team role is required.");
+        }
+        activeRole = role;
+        runLoop();
+    }
+
+    private void runLoop() {
         running = true;
         loggedOut = false;
         while (running) {
-            output.printMenu();
+            if (activeRole == null) {
+                output.printMenu();
+            } else {
+                output.printMenu(activeRole);
+            }
             try {
-                dispatch(input.readMenuSelection());
+                int selection = input.readMenuSelection();
+                if (activeRole == null) {
+                    dispatch(selection);
+                } else {
+                    dispatchForRole(selection);
+                }
             } catch (ConsoleInput.ConsoleReadException exception) {
                 output.printMessage("Error: " + exception.getMessage());
                 running = false;
@@ -105,6 +130,58 @@ public class MainMenu implements Menu {
                 output.printMessage("Error: " + exception.getMessage());
             }
         }
+    }
+
+    private void dispatchForRole(int selection) {
+        if (activeRole == Role.ORGANIZATION_STAFF) {
+            switch (selection) {
+                case 1: dispatch(1); break;
+                case 2: dispatch(2); break;
+                case 3: dispatch(3); break;
+                case 4: dispatch(8); break;
+                case 5: dispatch(9); break;
+                case 6: dispatch(10); break;
+                case 7: dispatch(11); break;
+                case 8: logout(); break;
+                case 9: exit(); break;
+                default: invalidRoleSelection(9); break;
+            }
+        } else if (activeRole == Role.RESCUE_COORDINATOR) {
+            if (selection >= 1 && selection <= 11) {
+                dispatch(selection);
+            } else if (selection == 12) {
+                logout();
+            } else if (selection == 13) {
+                exit();
+            } else {
+                invalidRoleSelection(13);
+            }
+        } else {
+            switch (selection) {
+                case 1: viewAssignedIncidents(); break;
+                case 2: viewIncidentDetails(); break;
+                case 3: updateIncidentStatus(); break;
+                case 4: logout(); break;
+                case 5: exit(); break;
+                default: invalidRoleSelection(5); break;
+            }
+        }
+    }
+
+    private void logout() {
+        output.printMessage("Logged out.");
+        loggedOut = true;
+        running = false;
+    }
+
+    private void exit() {
+        output.printMessage("Goodbye.");
+        running = false;
+    }
+
+    private void invalidRoleSelection(int maximum) {
+        output.printMessage("Invalid selection. Choose a number from 1 to "
+                + maximum + ".");
     }
 
     public boolean wasLoggedOut() {
@@ -175,12 +252,12 @@ public class MainMenu implements Menu {
                 viewIncidentDetails();
                 break;
             case 12:
-                output.printMessage("Goodbye.");
+                output.printMessage("Logged out.");
+                loggedOut = true;
                 running = false;
                 break;
             case 13:
-                output.printMessage("Logged out.");
-                loggedOut = true;
+                output.printMessage("Goodbye.");
                 running = false;
                 break;
             default:
@@ -283,6 +360,23 @@ public class MainMenu implements Menu {
             return;
         }
         for (RescueIncident incident : incidents) {
+            output.printIncident(incident);
+            output.printMessage("----------------------------------------");
+        }
+    }
+
+    private void viewAssignedIncidents() {
+        List<RescueIncident> assignedIncidents = new ArrayList<>();
+        for (RescueIncident incident : incidentManager.getAllIncidents()) {
+            if (incident.getAssignedTeam() != null) {
+                assignedIncidents.add(incident);
+            }
+        }
+        if (assignedIncidents.isEmpty()) {
+            output.printMessage("There are no assigned incidents.");
+            return;
+        }
+        for (RescueIncident incident : assignedIncidents) {
             output.printIncident(incident);
             output.printMessage("----------------------------------------");
         }
