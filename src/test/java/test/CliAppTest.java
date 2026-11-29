@@ -189,8 +189,6 @@ class CliAppTest {
                 "Carrier:safe animal transport",
                 "5",
                 "6",
-                "1",
-                "INC-000001",
                 "7",
                 "INC-000001",
                 "T-MENU",
@@ -199,13 +197,10 @@ class CliAppTest {
                 "In Progress",
                 "yes",
                 "9",
-                "not-a-number",
-                "7",
-                "4",
-                "",
                 "10",
                 "11",
-                ""
+                "INC-000001",
+                "13"
         );
 
         CliApp app = new CliApp(
@@ -237,20 +232,17 @@ class CliAppTest {
                 "8. Update Incident Status",
                 "9. Generate Rescue Report",
                 "10. View Pending Incidents",
-                "11. Exit"
+                "11. View Incident Details",
+                "13. Exit"
         )) {
             assertTrue(output.contains(menuEntry), menuEntry);
         }
         assertTrue(output.contains("Incident reported successfully."));
         assertTrue(output.contains("Critical | INC-000001 | Colombo"));
         assertTrue(output.contains("Rescue team registered successfully."));
-        assertTrue(output.contains("Suitable rescue teams for INC-000001"));
+        assertTrue(output.contains("Suitable available teams:"));
         assertTrue(output.contains("Team T-MENU assigned to incident INC-000001."));
         assertTrue(output.contains("Incident status updated to In Progress."));
-        assertEquals(2, output.split(
-                "Choose a report from 1 to 4\\.",
-                -1
-        ).length - 1);
         assertTrue(output.contains("Report saved to:"));
         assertTrue(output.contains("There are no pending incidents."));
         assertTrue(output.contains("Goodbye."));
@@ -280,7 +272,7 @@ class CliAppTest {
     void invalidMenuSelectionsAreReportedAndMenuContinues() {
         IncidentManager incidentManager = new IncidentManager();
         ByteArrayOutputStream consoleBytes = new ByteArrayOutputStream();
-        String script = "hello\n13\n\n2\n2\n11\n";
+        String script = "hello\n0\n14\n2\n2\n13\n";
         CliApp app = new CliApp(
                 reader(script),
                 new PrintStream(consoleBytes),
@@ -299,7 +291,7 @@ class CliAppTest {
 
         String output = consoleBytes.toString(StandardCharsets.UTF_8);
         assertEquals(3, output.split(
-                "Invalid selection\\. Choose a number from 1 to 12\\.",
+                "Invalid selection\\. Choose a number from 1 to 13\\.",
                 -1
         ).length - 1);
         assertEquals(2, output.split(
@@ -329,8 +321,7 @@ class CliAppTest {
                 "Carrier",
                 "Carrier:safe transport",
                 "5",
-                "11",
-                ""
+                "13"
         );
         CliApp app = new CliApp(
                 reader(script),
@@ -546,7 +537,7 @@ class CliAppTest {
         fileManager.saveIncident(incident);
 
         CliApp app = new CliApp(
-                reader("7\nI-ERROR-ASSIGN\nT-ERR\n11\n"),
+                reader("7\nI-ERROR-ASSIGN\n13\n"),
                 new PrintStream(consoleBytes), manager, new PriorityCalculator(),
                 teams, new TeamMatcher(),
                 new ReportGenerator(manager, temporaryDirectory.resolve("reports")),
@@ -554,7 +545,7 @@ class CliAppTest {
         app.run();
 
         assertTrue(consoleBytes.toString(StandardCharsets.UTF_8)
-                .contains("lacks required equipment"));
+                .contains("No suitable team is available."));
         assertEquals(IncidentStatus.PENDING_ASSIGNMENT, incident.getStatus());
         assertEquals(null, incident.getAssignedTeam());
         assertEquals(0, unsuitable.getCurrentWorkload());
