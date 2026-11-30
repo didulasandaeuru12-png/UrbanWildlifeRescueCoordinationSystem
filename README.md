@@ -77,22 +77,26 @@ UrbanWildlifeRescueCoordinationSystem/
 │   └── TEST_REPORT.md
 └── src/
     ├── main/
-    │   ├── Main.java
-    │   ├── cli/            # Console application, menu, input and output
-    │   ├── concurrent/    # ExecutorService-based incident processing
-    │   ├── exception/     # Domain, validation, CSV and file exceptions
-    │   ├── io/            # FileManager and CSV persistence
-    │   ├── model/         # Animal hierarchy, incidents, teams and enums
-    │   ├── service/       # Validation, managers, matching, scoring, reports
-    │   └── user/          # User/role scaffolding
-    └── test/               # JUnit 5 tests
+    │   │   └── java/main/
+    │   │       ├── Main.java
+    │   │       ├── cli/          # Console application, role menus, input and output
+    │   │       ├── concurrent/   # ExecutorService-based incident processing
+    │   │       ├── exception/    # Domain, validation, CSV and file exceptions
+    │   │       ├── io/           # FileManager and CSV persistence
+    │   │       ├── model/        # Animal hierarchy, incidents, teams and enums
+    │   │       ├── service/      # Validation, managers, matching, scoring, reports
+    │   │       └── user/         # User accounts and role types
+    │   └── test/
+    │       └── java/test/        # JUnit 5 tests
 ```
 
 At startup, choose public incident reporting to continue without logging in,
 or choose staff/rescue login. `AuthService` checks salted PBKDF2 password
-hashes in `data/users.csv` and identifies the account role. Public reporters
-see only incident reporting and exit options. The current CLI still presents
-a shared menu to all authenticated roles.
+hashes in `data/users.csv` and identifies the account role. Authenticated users
+receive role-specific menus: staff can report and review incidents and generate
+reports; coordinators have the full coordination menu; rescue team members can
+view assigned incidents and update their status. Public reporters can submit
+an incident without an account.
 
 ## 6. Prerequisites
 
@@ -150,19 +154,10 @@ java -jar target\urban-wildlife-rescue-coordination-system-1.0-SNAPSHOT.jar
 The application has no third-party runtime dependencies. A Java 25 runtime is
 enough to run the packaged JAR; Maven and a JDK are needed to build or test it.
 
-The main menu offers:
-
-1. Report New Incident
-2. View All Incidents
-3. View Incident Priority
-4. Register Rescue Team
-5. View Rescue Teams
-6. Search Suitable Teams
-7. Assign Rescue Team
-8. Update Incident Status
-9. Generate Rescue Report
-10. View Pending Incidents
-11. Exit
+The coordinator menu provides incident reporting and review, team registration
+and search, assignment, status updates, reporting, and logout/exit. Staff and
+rescue team members see role-specific menus with only their available actions.
+Public reporting offers incident submission and exit.
 
 Follow the prompts for each operation. Blank required fields, numeric bounds,
 animal types, category lists, equipment syntax, and enum values are validated
