@@ -6,15 +6,12 @@ import main.exception.InvalidCsvDataException;
 import main.concurrent.IncidentProcessor;
 import main.model.Animal;
 import main.model.AnimalCondition;
-import main.model.Bird;
 import main.model.Equipment;
 import main.model.IncidentStatus;
-import main.model.Mammal;
 import main.model.Priority;
 import main.model.RescueIncident;
 import main.model.RescueTeam;
 import main.model.Role;
-import main.model.Reptile;
 import main.model.TeamStatus;
 import main.service.IncidentManager;
 import main.service.ReportGenerator;
@@ -119,15 +116,13 @@ public class MainMenu implements Menu {
                     dispatchForRole(selection);
                 }
             } catch (ConsoleInput.ConsoleReadException exception) {
-                output.printMessage("Error: " + exception.getMessage());
-                running = false;
+                stopAfterInputError("Error: " + exception.getMessage());
             } catch (ConsoleInput.EndOfInputException exception) {
-                output.printMessage("Input ended. Exiting.");
-                running = false;
+                stopAfterInputError("Input ended. Exiting.");
             } catch (IllegalArgumentException | IllegalStateException
                      | DuplicateIncidentException | InvalidCsvDataException
                      | FileOperationException exception) {
-                output.printMessage("Error: " + exception.getMessage());
+                reportMenuError(exception);
             }
         }
     }
@@ -138,13 +133,14 @@ public class MainMenu implements Menu {
                 case 1: dispatch(1); break;
                 case 2: dispatch(2); break;
                 case 3: dispatch(3); break;
-                case 4: dispatch(8); break;
-                case 5: dispatch(9); break;
-                case 6: dispatch(10); break;
-                case 7: dispatch(11); break;
-                case 8: logout(); break;
-                case 9: exit(); break;
-                default: invalidRoleSelection(9); break;
+                case 4: assessIncidentPriority(); break;
+                case 5: dispatch(8); break;
+                case 6: dispatch(9); break;
+                case 7: dispatch(10); break;
+                case 8: dispatch(11); break;
+                case 9: logout(); break;
+                case 10: exit(); break;
+                default: invalidRoleSelection(10); break;
             }
         } else if (activeRole == Role.RESCUE_COORDINATOR) {
             if (selection >= 1 && selection <= 11) {
@@ -203,17 +199,24 @@ public class MainMenu implements Menu {
                     output.printMessage("Invalid selection. Choose 1 or 2.");
                 }
             } catch (ConsoleInput.ConsoleReadException exception) {
-                output.printMessage("Error: " + exception.getMessage());
-                running = false;
+                stopAfterInputError("Error: " + exception.getMessage());
             } catch (ConsoleInput.EndOfInputException exception) {
-                output.printMessage("Input ended. Exiting.");
-                running = false;
+                stopAfterInputError("Input ended. Exiting.");
             } catch (IllegalArgumentException | IllegalStateException
                      | DuplicateIncidentException | InvalidCsvDataException
                      | FileOperationException exception) {
-                output.printMessage("Error: " + exception.getMessage());
+                reportMenuError(exception);
             }
         }
+    }
+
+    private void stopAfterInputError(String message) {
+        output.printMessage(message);
+        running = false;
+    }
+
+    private void reportMenuError(RuntimeException exception) {
+        output.printMessage("Error: " + exception.getMessage());
     }
 
     private void dispatch(int selection) {
@@ -339,30 +342,14 @@ public class MainMenu implements Menu {
         int age = input.readNonNegativeInteger("Approximate age in years: ");
         AnimalCondition condition = input.readAnimalCondition();
 
-        switch (animalType) {
-            case "bird":
-                return new Bird(animalId, species, age, condition);
-            case "reptile":
-                return new Reptile(animalId, species, age, condition);
-            case "mammal":
-                return new Mammal(animalId, species, age, condition);
-            default:
-                throw new IllegalStateException(
-                        "Validated animal type was not handled."
-                );
-        }
+        return Animal.addAnimalType(animalType, animalId, species, age, condition);
     }
 
     private void viewAllIncidents() {
-        List<RescueIncident> incidents = incidentManager.getAllIncidents();
-        if (incidents.isEmpty()) {
-            output.printMessage("There are no incidents to display.");
-            return;
-        }
-        for (RescueIncident incident : incidents) {
-            output.printIncident(incident);
-            output.printMessage("----------------------------------------");
-        }
+        displayIncidents(
+                incidentManager.getAllIncidents(),
+                "There are no incidents to display."
+        );
     }
 
     private void viewAssignedIncidents() {
@@ -372,11 +359,18 @@ public class MainMenu implements Menu {
                 assignedIncidents.add(incident);
             }
         }
-        if (assignedIncidents.isEmpty()) {
-            output.printMessage("There are no assigned incidents.");
+        displayIncidents(assignedIncidents, "There are no assigned incidents.");
+    }
+
+    private void displayIncidents(
+            List<RescueIncident> incidents,
+            String emptyMessage
+    ) {
+        if (incidents.isEmpty()) {
+            output.printMessage(emptyMessage);
             return;
         }
-        for (RescueIncident incident : assignedIncidents) {
+        for (RescueIncident incident : incidents) {
             output.printIncident(incident);
             output.printMessage("----------------------------------------");
         }
@@ -435,6 +429,65 @@ public class MainMenu implements Menu {
         }
         if (!found) {
             output.printMessage("No incidents match the selected priority.");
+        }
+    }
+
+    private void assessIncidentPriority() {
+        List<RescueIncident> incidents = incidentManager.getAllIncidents();
+        if (incidents.isEmpty()) {
+            output.printMessage("There are no incidents to assess.");
+            return;
+        }
+        output.printMessage("Incidents available for priority assessment:");
+        displayIncidents(incidents, "There are no incidents to assess.");
+        String incidentId = input.readRequired("Incident ID to assess: ");
+        RescueIncident incident = incidentManager.getIncident(incidentId);
+        Priority previousPriority = incident.getPriority();
+        await(incidentProcessor.calculatePriorities(List.of(incident)).get(0));
+        Priority suggestedPriority = incident.getPriority();
+        output.printMessage("System calculated priority: " + suggestedPriority);
+        output.printMessage("1. Confirm suggested priority");
+        output.printMessage("2. Change priority manually");
+        output.printMessage("3. Cancel assessment");
+        int choice;
+        do {
+            choice = input.readMenuSelection();
+            if (choice < 1 || choice > 3) {
+                output.printMessage("Choose 1, 2, or 3.");
+            }
+        } while (choice < 1 || choice > 3);
+        if (choice == 3) {
+            incident.setPriority(previousPriority);
+            output.printMessage("Priority assessment cancelled.");
+            return;
+        }
+        Priority assessedPriority = choice == 1
+                ? suggestedPriority
+                : readPriority();
+        if (!input.readYesNo("Save priority " + assessedPriority
+                + " for incident " + incidentId + "? (Yes/No): ")) {
+            incident.setPriority(previousPriority);
+            output.printMessage("Priority assessment cancelled.");
+            return;
+        }
+        incident.setPriority(assessedPriority);
+        try {
+            fileManager.updateIncident(incident);
+        } catch (RuntimeException exception) {
+            incident.setPriority(previousPriority);
+            throw exception;
+        }
+        output.printMessage("Priority saved as " + assessedPriority + ".");
+    }
+
+    private Priority readPriority() {
+        while (true) {
+            try {
+                return Priority.fromString(input.readRequired(
+                        "New priority (Critical, High, Medium, Low): "));
+            } catch (IllegalArgumentException exception) {
+                output.printMessage(exception.getMessage());
+            }
         }
     }
 
@@ -690,15 +743,10 @@ public class MainMenu implements Menu {
     }
 
     private void viewPendingIncidents() {
-        List<RescueIncident> pendingIncidents = getPendingIncidents();
-        if (pendingIncidents.isEmpty()) {
-            output.printMessage("There are no pending incidents.");
-            return;
-        }
-        for (RescueIncident incident : pendingIncidents) {
-            output.printIncident(incident);
-            output.printMessage("----------------------------------------");
-        }
+        displayIncidents(
+                getPendingIncidents(),
+                "There are no pending incidents."
+        );
     }
 
     private List<RescueIncident> getPendingIncidents() {

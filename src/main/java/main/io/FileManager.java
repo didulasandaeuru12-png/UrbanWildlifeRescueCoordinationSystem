@@ -37,6 +37,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
@@ -836,18 +837,17 @@ public class FileManager {
     }
 
     private List<RescueIncident> readIncidentsForWriting(Path csvPath) {
-        try {
-            if (!Files.exists(csvPath) || Files.size(csvPath) == 0) {
-                return new ArrayList<>();
-            }
-        } catch (IOException exception) {
-            throw new FileOperationException(
-                    "Could not inspect CSV file: " + csvPath, exception);
-        }
-        return new ArrayList<>(loadIncidents(csvPath));
+        return readRecordsForWriting(csvPath, this::loadIncidents);
     }
 
     private List<RescueTeam> readTeamsForWriting(Path csvPath) {
+        return readRecordsForWriting(csvPath, this::loadTeams);
+    }
+
+    private <T> List<T> readRecordsForWriting(
+            Path csvPath,
+            Function<Path, List<T>> loader
+    ) {
         try {
             if (!Files.exists(csvPath) || Files.size(csvPath) == 0) {
                 return new ArrayList<>();
@@ -856,7 +856,7 @@ public class FileManager {
             throw new FileOperationException(
                     "Could not inspect CSV file: " + csvPath, exception);
         }
-        return new ArrayList<>(loadTeams(csvPath));
+        return new ArrayList<>(loader.apply(csvPath));
     }
 
     private static void validateTeamForSaving(RescueTeam team) {
@@ -907,55 +907,23 @@ public class FileManager {
             Path csvPath,
             List<RescueIncident> incidents
     ) {
-        Path parent = csvPath.getParent();
-        Path temporaryFile = null;
-        try {
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-            temporaryFile = Files.createTempFile(
-                    parent,
-                    csvPath.getFileName().toString(),
-                    ".tmp"
-            );
-
-            List<String> lines = new ArrayList<>();
-            lines.add(String.join(",", INCIDENT_HEADERS));
-            for (RescueIncident incident : incidents) {
-                lines.add(serializeIncident(incident));
-            }
-            Files.write(temporaryFile, lines, StandardCharsets.UTF_8);
-            try {
-                Files.move(
-                        temporaryFile,
-                        csvPath,
-                        StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING
-                );
-            } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(
-                        temporaryFile,
-                        csvPath,
-                        StandardCopyOption.REPLACE_EXISTING
-                );
-            }
-        } catch (IOException exception) {
-            throw new FileOperationException(
-                    "Could not write CSV file: " + csvPath, exception);
-        } finally {
-            if (temporaryFile != null) {
-                try {
-                    Files.deleteIfExists(temporaryFile);
-                } catch (IOException exception) {
-                    // Cleanup is best-effort; the target CSV is already intact.
-                }
-            }
-        }
+        writeRecordsAtomically(
+                csvPath, INCIDENT_HEADERS, incidents, FileManager::serializeIncident);
     }
 
     private void writeTeamsAtomically(
             Path csvPath,
             List<RescueTeam> teams
+    ) {
+        writeRecordsAtomically(
+                csvPath, TEAM_HEADERS, teams, FileManager::serializeTeam);
+    }
+
+    private <T> void writeRecordsAtomically(
+            Path csvPath,
+            List<String> headers,
+            List<T> records,
+            Function<T, String> serializer
     ) {
         Path parent = csvPath.getParent();
         Path temporaryFile = null;
@@ -970,9 +938,9 @@ public class FileManager {
             );
 
             List<String> lines = new ArrayList<>();
-            lines.add(String.join(",", TEAM_HEADERS));
-            for (RescueTeam team : teams) {
-                lines.add(serializeTeam(team));
+            lines.add(String.join(",", headers));
+            for (T record : records) {
+                lines.add(serializer.apply(record));
             }
             Files.write(temporaryFile, lines, StandardCharsets.UTF_8);
             try {
@@ -1040,11 +1008,7 @@ public class FileManager {
                     String.join(";", members)
             );
 
-            List<String> escapedFields = new ArrayList<>(fields.size());
-            for (String field : fields) {
-                escapedFields.add(escapeCsvValue(field));
-            }
-            return String.join(",", escapedFields);
+            return serializeCsvFields(fields);
         }
     }
 
@@ -1093,13 +1057,17 @@ public class FileManager {
                         incident.getRejectionReason()
                 );
 
-                List<String> escapedFields = new ArrayList<>(fields.size());
-                for (String field : fields) {
-                    escapedFields.add(escapeCsvValue(field));
-                }
-                return String.join(",", escapedFields);
+                return serializeCsvFields(fields);
             }
         }
+    }
+
+    private static String serializeCsvFields(List<String> fields) {
+        List<String> escapedFields = new ArrayList<>(fields.size());
+        for (String field : fields) {
+            escapedFields.add(escapeCsvValue(field));
+        }
+        return String.join(",", escapedFields);
     }
 
     private static String escapeCsvValue(String value) {

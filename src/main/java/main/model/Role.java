@@ -1,7 +1,5 @@
 package main.model;
 
-import java.util.Locale;
-
 public enum Role {
     PUBLIC_MEMBER("Public Member"),
     ORGANIZATION_STAFF("Organization Staff"),
@@ -23,7 +21,7 @@ public enum Role {
             throw new IllegalArgumentException("Role cannot be empty.");
         }
 
-        String normalized = normalize(value);
+        String normalized = EnumTextNormalizer.normalize(value);
         for (Role role : values()) {
             if (role.name().equals(normalized)
                     || role.displayName.equalsIgnoreCase(value.trim())) {
@@ -32,12 +30,6 @@ public enum Role {
         }
 
         throw new IllegalArgumentException("Invalid role: " + value);
-    }
-
-    private static String normalize(String value) {
-        return value.trim().toUpperCase(Locale.ROOT)
-                .replace('-', '_')
-                .replace(' ', '_');
     }
 
     @Override

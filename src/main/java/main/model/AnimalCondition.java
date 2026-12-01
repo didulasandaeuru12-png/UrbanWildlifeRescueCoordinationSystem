@@ -1,7 +1,5 @@
 package main.model;
 
-import java.util.Locale;
-
 public enum AnimalCondition {
     INJURED("Injured"),
     TRAPPED("Trapped"),
@@ -23,7 +21,7 @@ public enum AnimalCondition {
             throw new IllegalArgumentException("Animal condition cannot be empty.");
         }
 
-        String normalized = normalize(value);
+        String normalized = EnumTextNormalizer.normalize(value);
         for (AnimalCondition condition : values()) {
             if (condition.name().equals(normalized)
                     || condition.displayName.equalsIgnoreCase(value.trim())) {
@@ -32,12 +30,6 @@ public enum AnimalCondition {
         }
 
         throw new IllegalArgumentException("Invalid animal condition: " + value);
-    }
-
-    private static String normalize(String value) {
-        return value.trim().toUpperCase(Locale.ROOT)
-                .replace('-', '_')
-                .replace(' ', '_');
     }
 
     @Override

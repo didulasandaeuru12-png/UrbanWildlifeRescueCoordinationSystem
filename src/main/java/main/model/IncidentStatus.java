@@ -2,8 +2,6 @@ package main.model;
 
 import main.exception.InvalidStatusException;
 
-import java.util.Locale;
-
 public enum IncidentStatus {
     PENDING_ASSIGNMENT("Pending Assignment"),
     ASSIGNED("Assigned"),
@@ -26,7 +24,7 @@ public enum IncidentStatus {
             throw new InvalidStatusException("Incident status cannot be empty.");
         }
 
-        String normalized = normalize(value);
+        String normalized = EnumTextNormalizer.normalize(value);
         for (IncidentStatus status : values()) {
             if (status.name().equals(normalized)
                     || status.displayName.equalsIgnoreCase(value.trim())) {
@@ -35,12 +33,6 @@ public enum IncidentStatus {
         }
 
         throw new InvalidStatusException("Invalid incident status: " + value);
-    }
-
-    private static String normalize(String value) {
-        return value.trim().toUpperCase(Locale.ROOT)
-                .replace('-', '_')
-                .replace(' ', '_');
     }
 
     @Override

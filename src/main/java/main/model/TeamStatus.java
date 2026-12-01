@@ -2,8 +2,6 @@ package main.model;
 
 import main.exception.InvalidStatusException;
 
-import java.util.Locale;
-
 public enum TeamStatus {
     AVAILABLE("Available"),
     ASSIGNED("Assigned"),
@@ -24,7 +22,7 @@ public enum TeamStatus {
             throw new InvalidStatusException("Team status cannot be empty.");
         }
 
-        String normalized = normalize(value);
+        String normalized = EnumTextNormalizer.normalize(value);
         for (TeamStatus status : values()) {
             if (status.name().equals(normalized)
                     || status.displayName.equalsIgnoreCase(value.trim())) {
@@ -33,12 +31,6 @@ public enum TeamStatus {
         }
 
         throw new InvalidStatusException("Invalid team status: " + value);
-    }
-
-    private static String normalize(String value) {
-        return value.trim().toUpperCase(Locale.ROOT)
-                .replace('-', '_')
-                .replace(' ', '_');
     }
 
     @Override

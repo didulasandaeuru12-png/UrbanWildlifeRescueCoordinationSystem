@@ -125,16 +125,8 @@ public class IncidentProcessor implements AutoCloseable {
     public synchronized List<Future<RescueIncident>> processReports(
             Collection<IncomingReport> reports
     ) {
-        if (reports == null) {
-            throw new IllegalArgumentException("Incoming reports cannot be null.");
-        }
-
-        List<IncomingReport> reportSnapshot = new ArrayList<>(reports);
-        if (reportSnapshot.contains(null)) {
-            throw new IllegalArgumentException(
-                    "Incoming reports cannot contain null entries."
-            );
-        }
+        List<IncomingReport> reportSnapshot =
+                copyAndValidateEntries(reports, "Incoming reports");
 
         List<Future<RescueIncident>> futures =
                 new ArrayList<>(reportSnapshot.size());
@@ -269,13 +261,20 @@ public class IncidentProcessor implements AutoCloseable {
     private static List<RescueIncident> copyAndValidateIncidents(
             Collection<RescueIncident> incidents
     ) {
-        if (incidents == null) {
-            throw new IllegalArgumentException("Incident collection cannot be null.");
+        return copyAndValidateEntries(incidents, "Incident collection");
+    }
+
+    private static <T> List<T> copyAndValidateEntries(
+            Collection<T> entries,
+            String collectionName
+    ) {
+        if (entries == null) {
+            throw new IllegalArgumentException(collectionName + " cannot be null.");
         }
-        List<RescueIncident> snapshot = new ArrayList<>(incidents);
+        List<T> snapshot = new ArrayList<>(entries);
         if (snapshot.contains(null)) {
             throw new IllegalArgumentException(
-                    "Incident collection cannot contain null entries."
+                    collectionName + " cannot contain null entries."
             );
         }
         return snapshot;
