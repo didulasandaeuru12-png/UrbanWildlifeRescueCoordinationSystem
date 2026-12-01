@@ -2,6 +2,7 @@ package main.cli;
 
 import main.model.RescueIncident;
 import main.model.RescueTeam;
+import main.model.RescueTeamMember;
 import main.model.Role;
 
 import java.io.PrintStream;
@@ -95,6 +96,12 @@ public class ConsoleOutput {
                 + String.join(", ", team.getSupportedAnimalCategories()));
         output.println("  Rescue skills: "
                 + String.join(", ", team.getRescueSkills()));
+        output.println("  Team members: "
+                + (team.getTeamMembers().isEmpty()
+                ? "None"
+                : String.join(", ", team.getTeamMembers().stream()
+                        .map(RescueTeamMember::toString)
+                        .toList())));
         output.println("  Equipment: "
                 + (team.getAvailableEquipment().isEmpty()
                 ? "None"

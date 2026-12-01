@@ -11,6 +11,7 @@ import main.model.IncidentStatus;
 import main.model.Priority;
 import main.model.RescueIncident;
 import main.model.RescueTeam;
+import main.model.RescueTeamMember;
 import main.model.Role;
 import main.model.TeamStatus;
 import main.service.IncidentManager;
@@ -377,8 +378,32 @@ public class MainMenu implements Menu {
     }
 
     private void viewIncidentDetails() {
-        String incidentId = input.readRequired("Incident ID: ");
-        RescueIncident incident = incidentManager.getIncident(incidentId);
+        List<RescueIncident> incidents = incidentManager.getAllIncidents();
+        if (incidents.isEmpty()) {
+            output.printMessage("There are no incidents to display.");
+            return;
+        }
+        output.printMessage("Available incidents:");
+        for (RescueIncident available : incidents) {
+            output.printMessage(available.getIncidentId() + " | "
+                    + available.getAnimal().getAnimalType() + " - "
+                    + available.getAnimal().getSpecies() + " | "
+                    + available.getLocation() + " | "
+                    + available.getStatus());
+        }
+        RescueIncident incident = null;
+        while (incident == null) {
+            String incidentId = input.readRequired("Incident ID to view: ");
+            for (RescueIncident available : incidents) {
+                if (available.getIncidentId().equalsIgnoreCase(incidentId)) {
+                    incident = available;
+                    break;
+                }
+            }
+            if (incident == null) {
+                output.printMessage("Incident ID not found. Choose an ID from the list.");
+            }
+        }
         output.printMessage("Incident details:");
         output.printIncident(incident);
         if (incident.getAssignedTeam() != null) {
@@ -509,6 +534,7 @@ public class MainMenu implements Menu {
         )) {
             team.addRescueSkill(skill);
         }
+        registerTeamMembers(team);
         addEquipment(team);
 
         if (rescueTeamManager.findTeam(teamId).isPresent()) {
@@ -520,6 +546,22 @@ public class MainMenu implements Menu {
         rescueTeamManager.registerTeam(team);
         output.printMessage("Rescue team registered successfully.");
         output.printTeam(team);
+    }
+
+    private void registerTeamMembers(RescueTeam team) {
+        while (input.readYesNo("Add a team member? (Yes/No): ")) {
+            RescueTeamMember member = new RescueTeamMember(
+                    input.readRequired("Member ID: "),
+                    input.readRequired("Member name: "),
+                    input.readRequired("Member position: "),
+                    input.readRequired("Member phone number: ")
+            );
+            if (team.addTeamMember(member)) {
+                output.printMessage("Team member added.");
+            } else {
+                output.printMessage("That member ID is already in this team.");
+            }
+        }
     }
 
     private void addEquipment(RescueTeam team) {
@@ -574,20 +616,38 @@ public class MainMenu implements Menu {
     }
 
     private void searchSuitableTeams() {
-        List<RescueTeam> availableTeams = new ArrayList<>();
+        String category = input.readRequired("Animal category to search (Bird, Mammal, Reptile): ");
+        String requiredSkill = input.readOptional("Required rescue skill (optional): ");
+        String requiredEquipment = input.readOptional("Required equipment (optional): ");
+        List<RescueTeam> matchingTeams = new ArrayList<>();
         for (RescueTeam team : rescueTeamManager.getAllTeams()) {
-            if (team.isAvailable()) {
-                availableTeams.add(team);
+            if (team.isAvailable()
+                    && team.supportsAnimalCategory(category)
+                    && (requiredSkill.isEmpty()
+                    || hasRescueSkill(team, requiredSkill))
+                    && (requiredEquipment.isEmpty()
+                    || team.hasEquipment(requiredEquipment))) {
+                matchingTeams.add(team);
             }
         }
-        if (availableTeams.isEmpty()) {
-            output.printMessage("No suitable rescue teams found.");
+        if (matchingTeams.isEmpty()) {
+            output.printMessage("No available teams match those search criteria.");
             return;
         }
-        output.printMessage("Available rescue teams:");
-        for (RescueTeam team : availableTeams) {
+        output.printMessage("Matching available rescue teams:");
+        for (RescueTeam team : matchingTeams) {
             output.printTeam(team);
+            output.printMessage("----------------------------------------");
         }
+    }
+
+    private static boolean hasRescueSkill(RescueTeam team, String skill) {
+        for (String availableSkill : team.getRescueSkills()) {
+            if (availableSkill.equalsIgnoreCase(skill.trim())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void assignRescueTeam() {
@@ -620,11 +680,30 @@ public class MainMenu implements Menu {
         }
         output.printMessage("Suitable available teams:");
         for (RescueTeam match : matches) output.printTeam(match);
-        String teamId = input.readRequired("Team ID to assign: ");
-        RescueTeam team = rescueTeamManager.findTeam(teamId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "No rescue team found with ID '" + teamId + "'."
-                ));
+        output.printMessage("Enter CANCEL to stop without assigning a team.");
+        RescueTeam team = null;
+        while (team == null) {
+            String teamId = input.readRequired("Team ID to assign: ");
+            if (teamId.equalsIgnoreCase("CANCEL")) {
+                output.printMessage("Team assignment cancelled.");
+                return;
+            }
+            for (RescueTeam match : matches) {
+                if (match.getTeamId().equalsIgnoreCase(teamId)) {
+                    team = match;
+                    break;
+                }
+            }
+            if (team == null) {
+                output.printMessage(
+                        "That team is not in the suitable team list. Try again or enter CANCEL.");
+            }
+        }
+        if (!input.readYesNo("Assign team " + team.getTeamId() + " to incident "
+                + incidentId + "? (Yes/No): ")) {
+            output.printMessage("Team assignment cancelled.");
+            return;
+        }
         RescueIncident assigned = incidentManager.assignTeam(incidentId, team);
         try {
             fileManager.saveTeamAssignment(assigned);
@@ -643,7 +722,7 @@ public class MainMenu implements Menu {
             }
             throw persistenceFailure;
         }
-        output.printMessage("Team " + teamId + " assigned to incident "
+        output.printMessage("Team " + team.getTeamId() + " assigned to incident "
                 + incidentId + ".");
     }
 
@@ -664,13 +743,22 @@ public class MainMenu implements Menu {
         for (RescueIncident assigned : assignedIncidents) {
             output.printIncident(assigned);
         }
-        String incidentId = input.readRequired("Incident ID to update: ");
-        IncidentStatus status = input.readIncidentStatus();
-        RescueIncident incident = incidentManager.getIncident(incidentId);
-        if (incident.getAssignedTeam() == null) {
-            throw new IllegalStateException(
-                    "Only an assigned rescue task can be updated.");
+        RescueIncident incident = null;
+        while (incident == null) {
+            String incidentId = input.readRequired("Incident ID to update: ");
+            for (RescueIncident assigned : assignedIncidents) {
+                if (assigned.getIncidentId().equalsIgnoreCase(incidentId)) {
+                    incident = assigned;
+                    break;
+                }
+            }
+            if (incident == null) {
+                output.printMessage(
+                        "That ID is not in the assigned task list. Please try again.");
+            }
         }
+        String incidentId = incident.getIncidentId();
+        IncidentStatus status = readNextIncidentStatus(incident.getStatus());
         IncidentStatus previousStatus = incident.getStatus();
         RescueTeam assignedTeam = incident.getAssignedTeam();
         String previousRejectionReason = incident.getRejectionReason();
@@ -721,6 +809,31 @@ public class MainMenu implements Menu {
             throw persistenceFailure;
         }
         output.printMessage("Incident status updated to " + status + ".");
+    }
+
+    private IncidentStatus readNextIncidentStatus(IncidentStatus currentStatus) {
+        if (currentStatus == IncidentStatus.ASSIGNED) {
+            output.printMessage("Choose the new status:");
+            output.printMessage("1. In Progress");
+            output.printMessage("2. Completed");
+            output.printMessage("3. Rejected");
+            int choice = readChoice(1, 3, "Choose a status from 1 to 3.");
+            if (choice == 1) {
+                return IncidentStatus.IN_PROGRESS;
+            }
+            return choice == 2 ? IncidentStatus.COMPLETED
+                    : IncidentStatus.REJECTED;
+        }
+        if (currentStatus == IncidentStatus.IN_PROGRESS) {
+            output.printMessage("Choose the new status:");
+            output.printMessage("1. Completed");
+            output.printMessage("2. Rejected");
+            return readChoice(1, 2, "Choose 1 or 2.") == 1
+                    ? IncidentStatus.COMPLETED
+                    : IncidentStatus.REJECTED;
+        }
+        throw new IllegalStateException(
+                "This assigned task has no valid status updates.");
     }
 
     private void generateRescueReport() {
