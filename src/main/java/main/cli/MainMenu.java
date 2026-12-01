@@ -724,10 +724,37 @@ public class MainMenu implements Menu {
     }
 
     private void generateRescueReport() {
-        LocalDate reportDate = LocalDate.now();
-        output.printMessage("Generating the rescue summary for " + reportDate + ".");
-        java.nio.file.Path reportPath =
-                reportGenerator.generateDailySummaryReport(reportDate);
+        output.printMessage("Choose report type:");
+        output.printMessage("1. Daily rescue summary");
+        output.printMessage("2. Completed incidents");
+        output.printMessage("3. Pending incidents");
+        output.printMessage("4. Assigned / in-progress incidents");
+        output.printMessage("5. Incident priority summary");
+        int type = readChoice(1, 5, "Choose a report type from 1 to 5.");
+        boolean dailySummary = type == 1;
+        LocalDate reportDate = readReportDate(dailySummary);
+        String dateLabel = reportDate == null ? "all dates" : reportDate.toString();
+        output.printMessage("Generating report for " + dateLabel + ".");
+        java.nio.file.Path reportPath;
+        switch (type) {
+            case 1:
+                reportPath = reportGenerator.generateDailySummaryReport(reportDate);
+                break;
+            case 2:
+                reportPath = reportGenerator.generateCompletedIncidentsReport(reportDate);
+                break;
+            case 3:
+                reportPath = reportGenerator.generatePendingIncidentsReport(reportDate);
+                break;
+            case 4:
+                reportPath = reportGenerator.generateAssignedIncidentsReport(reportDate);
+                break;
+            case 5:
+                reportPath = reportGenerator.generatePrioritySummaryReport(reportDate);
+                break;
+            default:
+                throw new IllegalStateException("Unexpected report type.");
+        }
         output.printMessage("Report saved to: " + reportPath.toAbsolutePath());
         output.printMessage("--- Report contents ---");
         try {
@@ -739,6 +766,44 @@ public class MainMenu implements Menu {
                     "Report was saved but could not be displayed: " + reportPath,
                     exception
             );
+        }
+    }
+
+    private LocalDate readReportDate(boolean dailySummary) {
+        output.printMessage("Choose date filter:");
+        output.printMessage("1. Today");
+        if (dailySummary) {
+            output.printMessage("2. Enter a date (YYYY-MM-DD)");
+            int choice = readChoice(1, 2, "Choose 1 or 2.");
+            return choice == 1 ? LocalDate.now() : readSpecificDate();
+        }
+        output.printMessage("2. All dates");
+        output.printMessage("3. Enter a date (YYYY-MM-DD)");
+        int choice = readChoice(1, 3, "Choose 1, 2, or 3.");
+        if (choice == 1) {
+            return LocalDate.now();
+        }
+        return choice == 2 ? null : readSpecificDate();
+    }
+
+    private LocalDate readSpecificDate() {
+        while (true) {
+            String value = input.readRequired("Report date (YYYY-MM-DD): ");
+            try {
+                return LocalDate.parse(value);
+            } catch (java.time.format.DateTimeParseException exception) {
+                output.printMessage("Enter a valid date in YYYY-MM-DD format.");
+            }
+        }
+    }
+
+    private int readChoice(int minimum, int maximum, String errorMessage) {
+        while (true) {
+            int choice = input.readMenuSelection();
+            if (choice >= minimum && choice <= maximum) {
+                return choice;
+            }
+            output.printMessage(errorMessage);
         }
     }
 
