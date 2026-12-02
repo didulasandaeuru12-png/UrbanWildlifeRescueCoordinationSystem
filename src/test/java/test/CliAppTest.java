@@ -186,17 +186,24 @@ class CliAppTest {
                 "2",
                 "Bird",
                 "climbing",
+                "no",
                 "Carrier:safe animal transport",
                 "5",
                 "6",
+                "Bird",
+                "climbing",
+                "Carrier",
                 "7",
                 "INC-000001",
                 "T-MENU",
+                "yes",
                 "8",
                 "INC-000001",
-                "In Progress",
+                "1",
                 "yes",
                 "9",
+                "5",
+                "2",
                 "10",
                 "11",
                 "INC-000001",
@@ -318,6 +325,7 @@ class CliAppTest {
                 ",,",
                 "Bird, Mammal",
                 "",
+                "no",
                 "Carrier",
                 "Carrier:safe transport",
                 "5",
@@ -343,7 +351,7 @@ class CliAppTest {
         assertTrue(output.contains("Please enter a value."));
         assertTrue(output.contains("Enter a whole number greater than zero."));
         assertTrue(output.contains("Enter at least one value."));
-        assertTrue(output.contains("Equipment must use the format name:usage."));
+        assertTrue(output.contains("Equipment must use the format name:usage."), output);
         assertTrue(output.contains("Rescue team registered successfully."));
         assertTrue(output.contains("Goodbye."));
         RescueTeam registered = teamManager.findTeam("T-RETRY").orElseThrow();
@@ -487,11 +495,13 @@ class CliAppTest {
                 "+94770000000",
                 "123456",
                 "6",
-                "1",
-                "INC-000001",
+                "Bird",
+                "climbing",
+                "",
                 "10",
                 "11",
-                ""
+                "INC-000001",
+                "13"
         );
         CliApp app = new CliApp(
                 reader(script),
@@ -511,7 +521,7 @@ class CliAppTest {
         app.run();
 
         assertTrue(consoleBytes.toString(StandardCharsets.UTF_8)
-                .contains("No suitable rescue teams found."));
+                .contains("No available teams match those search criteria."));
         RescueIncident incident = manager.getIncident("INC-000001");
         assertEquals(IncidentStatus.PENDING_ASSIGNMENT, incident.getStatus());
         assertEquals(null, incident.getAssignedTeam());
@@ -581,7 +591,7 @@ class CliAppTest {
         };
         ByteArrayOutputStream consoleBytes = new ByteArrayOutputStream();
         CliApp app = new CliApp(
-                reader("7\nI-WRITE-FAIL\nT-WRITE-FAIL\n11\n"),
+                reader("7\nI-WRITE-FAIL\nT-WRITE-FAIL\nyes\n11\nI-WRITE-FAIL\n13\n"),
                 new PrintStream(consoleBytes),
                 manager,
                 new PriorityCalculator(),
@@ -646,7 +656,7 @@ class CliAppTest {
         };
         ByteArrayOutputStream consoleBytes = new ByteArrayOutputStream();
         CliApp app = new CliApp(
-                reader("8\nI-STATUS-FAIL\nCompleted\nyes\n11\n"),
+                reader("8\nI-STATUS-FAIL\n2\nyes\n11\nI-STATUS-FAIL\n13\n"),
                 new PrintStream(consoleBytes),
                 manager,
                 new PriorityCalculator(),
@@ -702,7 +712,7 @@ class CliAppTest {
         fileManager.saveIncident(incident);
 
         CliApp app = new CliApp(
-                reader("8\nI-COMPLETE\nCompleted\nyes\n11\n"),
+                reader("8\nI-COMPLETE\n2\nyes\n"),
                 new PrintStream(new ByteArrayOutputStream()),
                 manager,
                 new PriorityCalculator(),
