@@ -23,7 +23,7 @@ public class IncidentManager {
     private final IncidentValidator incidentValidator = new IncidentValidator();
     private final TeamMatcher teamMatcher = new TeamMatcher();
     private final PriorityCalculator priorityCalculator;
-    private long nextIncidentNumber = 1;
+    private long nextIncidentNumber = 1001;
 
     public IncidentManager() {
         this(new PriorityCalculator());
@@ -99,6 +99,7 @@ public class IncidentManager {
 
         validateIncident(incident);
         incidents.put(normalizedId, incident);
+        advanceIncidentNumber(normalizedId);
         return incident;
     }
 
@@ -119,16 +120,31 @@ public class IncidentManager {
             validateIncident(incident);
             incident.setIncidentId(normalizedId);
             incidents.put(normalizedId, incident);
+            advanceIncidentNumber(normalizedId);
             return incident;
         }
     }
 
     public synchronized String generateUniqueIncidentId() {
         while (true) {
-            String incidentId = String.format("INC-%06d", nextIncidentNumber++);
+            String incidentId = String.format("INC-%04d", nextIncidentNumber++);
             if (!incidents.containsKey(incidentId)) {
                 return incidentId;
             }
+        }
+    }
+
+    private void advanceIncidentNumber(String incidentId) {
+        if (!incidentId.startsWith("INC-")) {
+            return;
+        }
+        try {
+            long number = Long.parseLong(incidentId.substring(4));
+            if (number >= nextIncidentNumber && number < Long.MAX_VALUE) {
+                nextIncidentNumber = number + 1;
+            }
+        } catch (NumberFormatException ignored) {
+            // Custom incident IDs do not affect the generated numeric sequence.
         }
     }
 
