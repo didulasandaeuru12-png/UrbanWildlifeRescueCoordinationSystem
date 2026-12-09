@@ -52,8 +52,8 @@ class IncidentManagerTest {
                 Priority.MEDIUM
         );
 
-        assertEquals("INC-000001", first.getIncidentId());
-        assertEquals("INC-000002", second.getIncidentId());
+        assertEquals("INC-1001", first.getIncidentId());
+        assertEquals("INC-1002", second.getIncidentId());
         assertEquals(IncidentStatus.PENDING_ASSIGNMENT, first.getStatus());
         assertEquals(2, manager.getIncidentCount());
     }

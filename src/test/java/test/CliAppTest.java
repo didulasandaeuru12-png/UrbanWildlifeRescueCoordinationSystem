@@ -194,11 +194,11 @@ class CliAppTest {
                 "climbing",
                 "Carrier",
                 "7",
-                "INC-000001",
+                "INC-1001",
                 "T-MENU",
                 "yes",
                 "8",
-                "INC-000001",
+                "INC-1001",
                 "1",
                 "yes",
                 "9",
@@ -206,7 +206,7 @@ class CliAppTest {
                 "2",
                 "10",
                 "11",
-                "INC-000001",
+                "INC-1001",
                 "13"
         );
 
@@ -245,16 +245,16 @@ class CliAppTest {
             assertTrue(output.contains(menuEntry), menuEntry);
         }
         assertTrue(output.contains("Incident reported successfully."));
-        assertTrue(output.contains("Critical | INC-000001 | Colombo"));
+        assertTrue(output.contains("Critical | INC-1001 | Colombo"));
         assertTrue(output.contains("Rescue team registered successfully."));
         assertTrue(output.contains("Suitable available teams:"));
-        assertTrue(output.contains("Team T-MENU assigned to incident INC-000001."));
+        assertTrue(output.contains("Team T-MENU assigned to incident INC-1001."));
         assertTrue(output.contains("Incident status updated to In Progress."));
         assertTrue(output.contains("Report saved to:"));
         assertTrue(output.contains("There are no pending incidents."));
         assertTrue(output.contains("Goodbye."));
 
-        RescueIncident incident = incidentManager.getIncident("INC-000001");
+        RescueIncident incident = incidentManager.getIncident("INC-1001");
         assertEquals(IncidentStatus.IN_PROGRESS, incident.getStatus());
         assertEquals(Priority.CRITICAL, incident.getPriority());
         assertEquals(1, rescueTeamManager.findTeam("T-MENU")
@@ -500,7 +500,7 @@ class CliAppTest {
                 "",
                 "10",
                 "11",
-                "INC-000001",
+                "INC-1001",
                 "13"
         );
         CliApp app = new CliApp(
@@ -522,7 +522,7 @@ class CliAppTest {
 
         assertTrue(consoleBytes.toString(StandardCharsets.UTF_8)
                 .contains("No available teams match those search criteria."));
-        RescueIncident incident = manager.getIncident("INC-000001");
+        RescueIncident incident = manager.getIncident("INC-1001");
         assertEquals(IncidentStatus.PENDING_ASSIGNMENT, incident.getStatus());
         assertEquals(null, incident.getAssignedTeam());
         assertEquals(
