@@ -190,7 +190,7 @@ incidentId,animalId,animalType,species,animalAge,animalCondition,location,animal
 Example:
 
 ```csv
-INC-000001,A-000001,Bird,Hornbill,2,Injured,"Colombo, 07",1,true,skill:climbing,+94771234567,CRITICAL,PENDING_ASSIGNMENT,,2026-11-27,
+INC-1001,A-000001,Bird,Hornbill,2,Injured,"Colombo, 07",1,true,skill:climbing,+94771234567,CRITICAL,PENDING_ASSIGNMENT,,2026-11-27,
 ```
 
 `animalType` is `Bird`, `Reptile`, or `Mammal`. `immediateDanger` is `true` or
