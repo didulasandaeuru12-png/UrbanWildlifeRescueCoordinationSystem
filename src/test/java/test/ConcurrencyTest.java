@@ -134,7 +134,7 @@ class ConcurrencyTest {
                         1,
                         false,
                         "",
-                        "+94770000000"
+                        "0770000000"
                 )
         );
     }
@@ -480,7 +480,7 @@ class ConcurrencyTest {
                 1,
                 immediateDanger,
                 "",
-                "+94770000000"
+                "0770000000"
         );
     }
 
@@ -501,7 +501,7 @@ class ConcurrencyTest {
                 1,
                 immediateDanger,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.LOW
         );
     }
