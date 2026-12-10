@@ -82,7 +82,7 @@ class ModelTest {
         Animal bird = new Bird("A-001", "Hornbill", 2, AnimalCondition.INJURED);
         RescueIncident incident = new RescueIncident(
                 "I-001", bird, "Colombo 07 rooftop", 1, true,
-                "Climbing equipment", "+94123456789", Priority.CRITICAL);
+                "Climbing equipment", "0123456789", Priority.CRITICAL);
 
         assertTrue(incident.validateIncident());
         assertEquals("I-001", incident.getIncidentId());
@@ -103,7 +103,7 @@ class ModelTest {
         Animal bird = new Bird("A-001", "Hornbill", 2, AnimalCondition.INJURED);
         RescueIncident incident = new RescueIncident(
                 "I-002", bird, "Galle Road", 2, true, "Carrier",
-                "+94770000000", Priority.HIGH);
+                "0770000000", Priority.HIGH);
         RescueTeam team = new RescueTeam("T-001", "Colombo Team", 2);
 
         assertThrows(IllegalStateException.class,
@@ -123,7 +123,7 @@ class ModelTest {
     @Test
     void rescueTeamTracksMembersCategoriesSkillsEquipmentAndWorkload() {
         RescueTeamMember member = new RescueTeamMember(
-                "M-001", "Nimal", "Team Leader", "+94771111111");
+                "M-001", "Nimal", "Team Leader", "0771111111");
         Equipment carrier = new Equipment(
                 "E-001", "Animal Carrier", "Safe transport", 2);
         RescueTeam team = new RescueTeam(
