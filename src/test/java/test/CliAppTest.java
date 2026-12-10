@@ -62,7 +62,7 @@ class CliAppTest {
                 "yes",
                 "",
                 "",
-                "+94770000000",
+                "0770000000",
                 "123456",
                 "11",
                 ""
@@ -97,7 +97,7 @@ class CliAppTest {
         assertEquals("Colombo", stored.getLocation());
         assertEquals(1, stored.getAnimalCount());
         assertTrue(stored.hasImmediateDanger());
-        assertEquals("+94770000000", stored.getReporterContact());
+        assertEquals("0770000000", stored.getReporterContact());
         assertTrue(Files.exists(temporaryDirectory.resolve("incidents.csv")));
     }
 
@@ -116,7 +116,7 @@ class CliAppTest {
                 "1",
                 "no",
                 "",
-                "+94770000000",
+                "0770000000",
                 "000000",
                 "000000",
                 "000000",
@@ -175,13 +175,13 @@ class CliAppTest {
                 "1",
                 "yes",
                 "",
-                "+94770000000",
+                "0770000000",
                 "123456",
                 "2",
                 "3",
                 "1",
                 "4",
-                "T-MENU",
+                "TEAM-0001",
                 "Bird Rescue",
                 "2",
                 "Bird",
@@ -195,7 +195,7 @@ class CliAppTest {
                 "Carrier",
                 "7",
                 "INC-1001",
-                "T-MENU",
+                "TEAM-0001",
                 "yes",
                 "8",
                 "INC-1001",
@@ -247,8 +247,9 @@ class CliAppTest {
         assertTrue(output.contains("Incident reported successfully."));
         assertTrue(output.contains("Critical | INC-1001 | Colombo"));
         assertTrue(output.contains("Rescue team registered successfully."));
-        assertTrue(output.contains("Suitable available teams:"));
-        assertTrue(output.contains("Team T-MENU assigned to incident INC-1001."));
+        assertTrue(output.contains("Registered teams supporting Bird:"));
+        assertTrue(output.contains("Suitable for this incident."));
+        assertTrue(output.contains("Team TEAM-0001 assigned to incident INC-1001."));
         assertTrue(output.contains("Incident status updated to In Progress."));
         assertTrue(output.contains("Report saved to:"));
         assertTrue(output.contains("There are no pending incidents."));
@@ -257,7 +258,7 @@ class CliAppTest {
         RescueIncident incident = incidentManager.getIncident("INC-1001");
         assertEquals(IncidentStatus.IN_PROGRESS, incident.getStatus());
         assertEquals(Priority.CRITICAL, incident.getPriority());
-        assertEquals(1, rescueTeamManager.findTeam("T-MENU")
+        assertEquals(1, rescueTeamManager.findTeam("TEAM-0001")
                 .orElseThrow().getCurrentWorkload());
         assertTrue(Files.exists(temporaryDirectory.resolve("incidents.csv")));
         try (Stream<Path> reports =
@@ -272,7 +273,7 @@ class CliAppTest {
         assertEquals(1, reloadedTeams.size());
         assertEquals(1, reloadedTeams.get(0).getCurrentWorkload());
         assertEquals(IncidentStatus.IN_PROGRESS, reloadedIncident.getStatus());
-        assertEquals("T-MENU", reloadedIncident.getAssignedTeam().getTeamId());
+        assertEquals("TEAM-0001", reloadedIncident.getAssignedTeam().getTeamId());
     }
 
     @Test
@@ -317,15 +318,17 @@ class CliAppTest {
                 "4",
                 "",
                 "T-RETRY",
+                "TEAM-0002",
                 "",
                 "Bird Rescue",
                 "two",
-                "0",
-                "2",
-                ",,",
-                "Bird, Mammal",
+                "Bird, Fish",
                 "",
                 "no",
+                "1",
+                "2",
+                "2",
+                "Bird, Mammal",
                 "Carrier",
                 "Carrier:safe transport",
                 "5",
@@ -349,12 +352,16 @@ class CliAppTest {
 
         String output = consoleBytes.toString(StandardCharsets.UTF_8);
         assertTrue(output.contains("Please enter a value."));
-        assertTrue(output.contains("Enter a whole number greater than zero."));
-        assertTrue(output.contains("Enter at least one value."));
+        assertTrue(output.contains(
+                "Team ID must be TEAM- followed by exactly four digits."));
+        assertTrue(output.contains("Maximum simultaneous incidents must be a positive integer"));
+        assertTrue(output.contains("Supported categories must be Bird, Mammal, or Reptile"));
+        assertTrue(output.contains("1. Maximum simultaneous incidents"));
+        assertTrue(output.contains("2. Supported animal categories"));
         assertTrue(output.contains("Equipment must use the format name:usage."), output);
         assertTrue(output.contains("Rescue team registered successfully."));
         assertTrue(output.contains("Goodbye."));
-        RescueTeam registered = teamManager.findTeam("T-RETRY").orElseThrow();
+        RescueTeam registered = teamManager.findTeam("TEAM-0002").orElseThrow();
         assertEquals(2, registered.getMaximumSimultaneousIncidents());
         assertEquals(2, registered.getSupportedAnimalCategories().size());
         assertTrue(registered.getSupportedAnimalCategories()
@@ -453,7 +460,7 @@ class CliAppTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.MEDIUM
         );
         ByteArrayOutputStream consoleBytes = new ByteArrayOutputStream();
@@ -492,7 +499,7 @@ class CliAppTest {
                 "1",
                 "no",
                 "skill:climbing",
-                "+94770000000",
+                "0770000000",
                 "123456",
                 "6",
                 "Bird",
@@ -540,7 +547,7 @@ class CliAppTest {
         RescueIncident incident = manager.createIncident(
                 "I-ERROR-ASSIGN", new Bird("A-ERR", "Owl", 1,
                         AnimalCondition.INJURED), "Kandy", 1, false,
-                "equipment:carrier", "+94770000000", Priority.MEDIUM);
+                "equipment:carrier", "0770000000", Priority.MEDIUM);
         RescueTeam unsuitable = new RescueTeam("T-ERR", "No Carrier", 2);
         unsuitable.addSupportedAnimalCategory("Bird");
         RescueTeamManager teams = new RescueTeamManager(List.of(unsuitable));
@@ -575,7 +582,7 @@ class CliAppTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.MEDIUM
         );
         initialFileManager.saveTeam(team);
@@ -635,7 +642,7 @@ class CliAppTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.MEDIUM
         );
         manager.assignTeam(incident.getIncidentId(), team);
@@ -704,7 +711,7 @@ class CliAppTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.MEDIUM
         );
         manager.assignTeam(incident.getIncidentId(), team);
@@ -751,7 +758,7 @@ class CliAppTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.MEDIUM
         );
         fileManager.saveTeam(team);
