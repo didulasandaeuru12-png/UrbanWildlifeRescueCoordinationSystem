@@ -278,6 +278,9 @@ public class MainMenu implements Menu {
         String requirements =
                 input.readOptional("Special requirements (optional): ");
         String contact = readReporterContact();
+        if (contact == null) {
+            return;
+        }
         if (!verifyReporterOtp(contact)) {
             output.printMessage("Incident was not saved because phone verification failed.");
             return;
@@ -307,14 +310,22 @@ public class MainMenu implements Menu {
 
     private String readReporterContact() {
         IncidentValidator validator = new IncidentValidator();
-        while (true) {
-            String contact = input.readRequired("Reporter contact number: ");
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            String contact = input.readRequired(
+                    "Reporter contact number (e.g., 0774562310): "
+            );
             try {
                 return validator.validateReporterContact(contact);
             } catch (IllegalArgumentException exception) {
                 output.printMessage(exception.getMessage());
+                if (attempt < 3) {
+                    output.printMessage((3 - attempt) + " attempt(s) remaining.");
+                }
             }
         }
+        output.printMessage("Too many invalid phone number attempts. Closing system.");
+        running = false;
+        return null;
     }
 
     private boolean verifyReporterOtp(String contact) {
@@ -517,50 +528,205 @@ public class MainMenu implements Menu {
     }
 
     private void registerRescueTeam() {
-        String teamId = input.readRequired("Team ID: ");
-        String teamName = input.readRequired("Team name: ");
-        int capacity = input.readPositiveInteger(
-                "Maximum simultaneous incidents: "
-        );
-        RescueTeam team = new RescueTeam(teamId, teamName, capacity);
-
-        for (String category : readRequiredCommaSeparated(
-                "Supported animal categories (comma separated): "
-        )) {
-            team.addSupportedAnimalCategory(category);
+        while (true) {
+            RescueTeam team = readRescueTeamDetails();
+            if (!team.validateTeam()) {
+                output.printMessage(
+                        "Team details are invalid. Please enter the registration details again."
+                );
+                continue;
+            }
+            if (rescueTeamManager.findTeam(team.getTeamId()).isPresent()) {
+                output.printMessage(
+                        "A rescue team with ID '" + team.getTeamId()
+                                + "' already exists. Registration was not saved."
+                );
+                return;
+            }
+            fileManager.saveTeam(team);
+            rescueTeamManager.registerTeam(team);
+            output.printMessage("Rescue team registered successfully.");
+            output.printTeam(team);
+            return;
         }
-        for (String skill : splitCommaSeparated(
-                input.readOptional("Rescue skills (comma separated, optional): ")
-        )) {
-            team.addRescueSkill(skill);
-        }
-        registerTeamMembers(team);
-        addEquipment(team);
-
-        if (rescueTeamManager.findTeam(teamId).isPresent()) {
-            throw new IllegalArgumentException(
-                    "A rescue team with ID '" + teamId + "' already exists."
-            );
-        }
-        fileManager.saveTeam(team);
-        rescueTeamManager.registerTeam(team);
-        output.printMessage("Rescue team registered successfully.");
-        output.printTeam(team);
     }
 
-    private void registerTeamMembers(RescueTeam team) {
-        while (input.readYesNo("Add a team member? (Yes/No): ")) {
-            RescueTeamMember member = new RescueTeamMember(
-                    input.readRequired("Member ID: "),
-                    input.readRequired("Member name: "),
-                    input.readRequired("Member position: "),
-                    input.readRequired("Member phone number: ")
-            );
+    private RescueTeam readRescueTeamDetails() {
+        TeamRegistrationDraft draft = new TeamRegistrationDraft();
+        draft.teamId = readRescueTeamId();
+        draft.teamName = input.readRequired("Team name: ");
+        draft.capacity = input.readOptional(
+                "Maximum simultaneous incidents: "
+        );
+        draft.categories = input.readOptional(
+                "Supported animal categories (comma separated): "
+        );
+        draft.skills = splitCommaSeparated(
+                input.readOptional("Rescue skills (comma separated, optional): ")
+        );
+        draft.members = readTeamMembers();
+        validateAndCorrectTeamFields(draft);
+
+        RescueTeam team = new RescueTeam(
+                draft.teamId,
+                draft.teamName,
+                Integer.parseInt(draft.capacity)
+        );
+        for (String category : normalizeAnimalCategories(draft.categories)) {
+            team.addSupportedAnimalCategory(category);
+        }
+        for (String skill : draft.skills) {
+            team.addRescueSkill(skill);
+        }
+        for (RescueTeamMember member : draft.members) {
             if (team.addTeamMember(member)) {
                 output.printMessage("Team member added.");
             } else {
-                output.printMessage("That member ID is already in this team.");
+                output.printMessage(
+                        "That member ID is already in this team."
+                );
             }
+        }
+        addEquipment(team);
+        return team;
+    }
+
+    private void validateAndCorrectTeamFields(TeamRegistrationDraft draft) {
+        while (true) {
+            List<String> errors = new ArrayList<>();
+            if (!isPositiveInteger(draft.capacity)) {
+                errors.add(
+                        "Maximum simultaneous incidents must be a positive integer, "
+                                + "for example 3."
+                );
+            }
+            if (!hasOnlySupportedAnimalCategories(draft.categories)) {
+                errors.add(
+                        "Supported categories must be Bird, Mammal, or Reptile "
+                                + "(one or more, comma separated)."
+                );
+            }
+            if (errors.isEmpty()) {
+                return;
+            }
+
+            output.printMessage("Validation errors:");
+            for (String error : errors) {
+                output.printMessage("- " + error);
+            }
+            output.printMessage("Choose which detail to correct:");
+            output.printMessage("1. Maximum simultaneous incidents");
+            output.printMessage("2. Supported animal categories");
+            int choice = readChoice(1, 2, "Choose option 1 or 2.");
+            if (choice == 1) {
+                draft.capacity = input.readOptional(
+                        "Maximum simultaneous incidents: "
+                );
+            } else {
+                draft.categories = input.readOptional(
+                        "Supported animal categories (Bird, Mammal, Reptile; "
+                                + "comma separated): "
+                );
+            }
+        }
+    }
+
+    private static boolean isPositiveInteger(String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        try {
+            return Integer.parseInt(value) > 0;
+        } catch (NumberFormatException exception) {
+            return false;
+        }
+    }
+
+    private static boolean hasOnlySupportedAnimalCategories(String value) {
+        List<String> categories = splitCommaSeparated(value);
+        if (categories.isEmpty()) {
+            return false;
+        }
+        for (String category : categories) {
+            if (normalizeAnimalCategory(category) == null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static List<String> normalizeAnimalCategories(String value) {
+        List<String> normalized = new ArrayList<>();
+        for (String category : splitCommaSeparated(value)) {
+            String canonical = normalizeAnimalCategory(category);
+            if (canonical != null && !normalized.contains(canonical)) {
+                normalized.add(canonical);
+            }
+        }
+        return normalized;
+    }
+
+    private static String normalizeAnimalCategory(String value) {
+        if (value.equalsIgnoreCase("Bird")) {
+            return "Bird";
+        }
+        if (value.equalsIgnoreCase("Mammal")) {
+            return "Mammal";
+        }
+        if (value.equalsIgnoreCase("Reptile")) {
+            return "Reptile";
+        }
+        return null;
+    }
+
+    private String readRescueTeamId() {
+        while (true) {
+            String teamId = input.readRequired(
+                    "Team ID (e.g., TEAM-0000): "
+            );
+            if (teamId.matches("TEAM-[0-9]{4}")) {
+                return teamId;
+            }
+            output.printMessage(
+                    "Team ID must be TEAM- followed by exactly four digits."
+            );
+        }
+    }
+
+    private List<RescueTeamMember> readTeamMembers() {
+        List<RescueTeamMember> members = new ArrayList<>();
+        while (input.readYesNo("Add a team member? (Yes/No): ")) {
+            while (true) {
+                try {
+                    RescueTeamMember member = new RescueTeamMember(
+                            input.readRequired("Member ID: "),
+                            input.readRequired("Member name: "),
+                            input.readRequired("Member position: "),
+                            readTeamMemberPhoneNumber()
+                    );
+                    members.add(member);
+                    break;
+                } catch (IllegalArgumentException exception) {
+                    output.printMessage(exception.getMessage());
+                    output.printMessage(
+                            "Please enter the team member details again."
+                    );
+                }
+            }
+        }
+        return members;
+    }
+
+    private String readTeamMemberPhoneNumber() {
+        while (true) {
+            String phoneNumber = input.readRequired("Member phone number: ");
+            if (phoneNumber.matches("0[0-9]{9}")) {
+                return phoneNumber;
+            }
+            output.printMessage(
+                    "Enter a 10-digit phone number starting with 0 "
+                            + "(for example, 0773157058)."
+            );
         }
     }
 
@@ -673,13 +839,31 @@ public class MainMenu implements Menu {
         List<RescueTeam> matches = await(incidentProcessor.searchSuitableTeams(
                 List.of(incident), rescueTeamManager.getAllTeams()).get(0))
                 .getSuitableTeams();
+        String animalCategory = incident.getAnimal().getAnimalType();
+        List<RescueTeam> categoryTeams = new ArrayList<>();
+        for (RescueTeam candidate : rescueTeamManager.getAllTeams()) {
+            if (candidate.supportsAnimalCategory(animalCategory)) {
+                categoryTeams.add(candidate);
+            }
+        }
+        output.printMessage(
+                "Registered teams supporting " + animalCategory + ":"
+        );
+        for (RescueTeam candidate : categoryTeams) {
+            output.printTeam(candidate);
+            output.printMessage(matches.contains(candidate)
+                    ? "  Suitable for this incident."
+                    : "  Not suitable for this incident (requirements or availability)."
+            );
+        }
         if (matches.isEmpty()) {
             output.printMessage("No suitable team is available. The incident "
                     + "remains Pending Assignment.");
             return;
         }
-        output.printMessage("Suitable available teams:");
-        for (RescueTeam match : matches) output.printTeam(match);
+        output.printMessage(
+                "Only teams marked suitable can be assigned to this incident."
+        );
         output.printMessage("Enter CANCEL to stop without assigning a team.");
         RescueTeam team = null;
         while (team == null) {
@@ -695,8 +879,20 @@ public class MainMenu implements Menu {
                 }
             }
             if (team == null) {
-                output.printMessage(
-                        "That team is not in the suitable team list. Try again or enter CANCEL.");
+                boolean supportsCategory = false;
+                for (RescueTeam candidate : categoryTeams) {
+                    if (candidate.getTeamId().equalsIgnoreCase(teamId)) {
+                        supportsCategory = true;
+                        break;
+                    }
+                }
+                output.printMessage(supportsCategory
+                        ? "That team supports " + animalCategory
+                                + " but does not meet this incident's requirements "
+                                + "or availability. Try a suitable team or enter CANCEL."
+                        : "That team does not support " + animalCategory
+                                + ". Try a listed suitable team or enter CANCEL."
+                );
             }
         }
         if (!input.readYesNo("Assign team " + team.getTeamId() + " to incident "
@@ -950,15 +1146,13 @@ public class MainMenu implements Menu {
         return values;
     }
 
-    private List<String> readRequiredCommaSeparated(String prompt) {
-        while (true) {
-            List<String> values =
-                    splitCommaSeparated(input.readRequired(prompt));
-            if (!values.isEmpty()) {
-                return values;
-            }
-            output.printMessage("Enter at least one value.");
-        }
+    private static final class TeamRegistrationDraft {
+        private String teamId;
+        private String teamName;
+        private String capacity;
+        private String categories;
+        private List<String> skills = List.of();
+        private List<RescueTeamMember> members = List.of();
     }
 
     private static <T> T await(Future<T> future) {
