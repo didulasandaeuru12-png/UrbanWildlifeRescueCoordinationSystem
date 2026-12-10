@@ -112,15 +112,13 @@ public class IncidentValidator {
         String normalized = reporterContact.trim();
         String digits = normalized.replaceAll("[^0-9]", "");
 
-        if (normalized.matches("^[+]?[0-9][0-9\\s-]{6,18}[0-9]$")
-                && digits.length() >= 7
-                && digits.length() <= 15) {
+        if (normalized.matches("^0[0-9]{9}$")
+                && digits.length() == 10) {
             return normalized;
         }
 
         throw new IllegalArgumentException(
-                "Reporter contact details must contain 7 to 15 digits "
-                        + "and may include a leading + sign, spaces or hyphens."
+                "Reporter contact number must contain exactly 10 digits and start with 0 (for example, 0774562310)."
         );
     }
 
