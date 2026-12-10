@@ -167,7 +167,7 @@ class ReportGeneratorTest {
                 1,
                 true,
                 "Climbing equipment",
-                "+94770000000",
+                "0770000000",
                 priority,
                 status,
                 assignedTeam

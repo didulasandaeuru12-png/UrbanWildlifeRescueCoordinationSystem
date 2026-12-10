@@ -177,7 +177,7 @@ class TeamMatcherTest {
                 1,
                 false,
                 requirements,
-                "+94770000000",
+                "0770000000",
                 Priority.MEDIUM
         );
     }

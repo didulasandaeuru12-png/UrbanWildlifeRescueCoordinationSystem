@@ -39,7 +39,7 @@ class IncidentManagerTest {
                 1,
                 true,
                 "Climbing equipment",
-                "+94123456789",
+                "0123456789",
                 Priority.CRITICAL
         );
         RescueIncident second = manager.createIncident(
@@ -48,7 +48,7 @@ class IncidentManagerTest {
                 2,
                 false,
                 "Animal carrier",
-                "+94770000000",
+                "0770000000",
                 Priority.MEDIUM
         );
 
@@ -69,7 +69,7 @@ class IncidentManagerTest {
                 1,
                 true,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.HIGH
         );
 
@@ -82,7 +82,7 @@ class IncidentManagerTest {
                         1,
                         false,
                         "",
-                        "+94771111111",
+                        "0771111111",
                         Priority.LOW
                 )
         );
@@ -101,7 +101,7 @@ class IncidentManagerTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.LOW
         );
 
@@ -123,7 +123,7 @@ class IncidentManagerTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.LOW
         );
 
@@ -182,7 +182,7 @@ class IncidentManagerTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.CRITICAL
         );
 
@@ -205,7 +205,7 @@ class IncidentManagerTest {
                         1,
                         false,
                         "",
-                        "+94770000000",
+                        "0770000000",
                         Priority.MEDIUM
                 )
         );
@@ -218,7 +218,7 @@ class IncidentManagerTest {
                         0,
                         false,
                         "",
-                        "+94770000000",
+                        "0770000000",
                         Priority.MEDIUM
                 )
         );
@@ -235,7 +235,7 @@ class IncidentManagerTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.MEDIUM
         );
 
@@ -245,7 +245,7 @@ class IncidentManagerTest {
                 3,
                 true,
                 "Bird cage",
-                "+94771111111",
+                "0771111111",
                 Priority.CRITICAL
         );
 
@@ -328,7 +328,7 @@ class IncidentManagerTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.LOW
         );
 
@@ -360,7 +360,7 @@ class IncidentManagerTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.LOW
         );
 
@@ -392,7 +392,7 @@ class IncidentManagerTest {
                 1,
                 true,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.HIGH
         );
         RescueTeam unavailableTeam = new RescueTeam(
@@ -545,7 +545,7 @@ class IncidentManagerTest {
                 1,
                 false,
                 requirements,
-                "+94770000000",
+                "0770000000",
                 Priority.HIGH
         );
     }
@@ -571,7 +571,7 @@ class IncidentManagerTest {
                 1,
                 false,
                 "",
-                "+94770000000",
+                "0770000000",
                 priority
         );
     }

@@ -33,7 +33,7 @@ class IncidentValidatorTest {
                 2,
                 true,
                 "Climbing equipment",
-                "+94 77 123 4567",
+                "0771234567",
                 Priority.CRITICAL
         );
 
@@ -42,8 +42,8 @@ class IncidentValidatorTest {
                 validator.validateLocation("  Colombo 07 rooftop  ")
         );
         assertEquals(
-                "+94 77 123 4567",
-                validator.validateReporterContact(" +94 77 123 4567 ")
+                "0771234567",
+                validator.validateReporterContact(" 0771234567 ")
         );
     }
 
@@ -161,7 +161,7 @@ class IncidentValidatorTest {
                         1,
                         true,
                         "",
-                        "+94771234567",
+                        "0771234567",
                         Priority.HIGH
                 )
         );

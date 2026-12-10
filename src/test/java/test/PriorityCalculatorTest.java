@@ -228,7 +228,7 @@ public class PriorityCalculatorTest {
                 animalCount,
                 immediateDanger,
                 "",
-                "+94770000000",
+                "0770000000",
                 Priority.LOW
         );
     }

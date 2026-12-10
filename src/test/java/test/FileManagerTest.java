@@ -58,7 +58,7 @@ class FileManagerTest {
                                 + "animal handling,"
                                 + "\"E-001|Animal Carrier|Safe transport|2\","
                                 + "3,1,Assigned,"
-                                + "\"M-001|Nimal|Team Leader|+94770000000\""
+                                + "\"M-001|Nimal|Team Leader|0770000000\""
                 )
         );
 
@@ -80,7 +80,7 @@ class FileManagerTest {
                         INCIDENT_HEADER,
                         "I-001,A-001,Bird,Hornbill,2,Injured,"
                                 + "\"Colombo, 07\",1,true,"
-                                + "\"climbing; Animal Carrier\",+94771234567,"
+                                + "\"climbing; Animal Carrier\",0771234567,"
                                 + "Critical,Assigned,T-001"
                 )
         );
@@ -105,7 +105,7 @@ class FileManagerTest {
                 List.of(
                         INCIDENT_HEADER,
                         "I-002,A-002,Reptile,Python,3,Trapped,Park,1,false,"
-                                + ",+94771234567,High,Pending Assignment,"
+                                + ",0771234567,High,Pending Assignment,"
                 )
         );
 
@@ -133,7 +133,7 @@ class FileManagerTest {
                 List.of(
                         INCIDENT_HEADER,
                         "I-TR,A-TR,Bird,Hornbill,2,Injured,Colombo,1,true,,"
-                                + "+94771234567,Critical,In Progress,T-TR"
+                                + "0771234567,Critical,In Progress,T-TR"
                 )
         );
 
@@ -182,7 +182,7 @@ class FileManagerTest {
                 List.of(
                         INCIDENT_HEADER,
                         "I-001,A-001,Dragon,Dragon,1,Injured,Colombo,1,false,"
-                                + ",+94771234567,High,Pending Assignment,"
+                                + ",0771234567,High,Pending Assignment,"
                 )
         );
         assertThrows(
@@ -192,7 +192,7 @@ class FileManagerTest {
 
         Path duplicateRecords = temporaryDirectory.resolve("duplicates.csv");
         String row = "I-001,A-001,Bird,Hornbill,2,Injured,Colombo,1,false,"
-                + ",+94771234567,High,Pending Assignment,";
+                + ",0771234567,High,Pending Assignment,";
         Files.write(duplicateRecords, List.of(INCIDENT_HEADER, row, row));
         assertThrows(
                 DuplicateIncidentException.class,
@@ -243,14 +243,14 @@ class FileManagerTest {
         Path invalidNumber = temporaryDirectory.resolve("invalid-number.csv");
         Files.writeString(invalidNumber, INCIDENT_HEADER + "\n"
                 + "I-1,A-1,Bird,Hornbill,nope,Injured,Colombo,1,false,,"
-                + "+94771234567,High,Pending Assignment,\n");
+                + "0771234567,High,Pending Assignment,\n");
         assertThrows(InvalidCsvDataException.class,
                 () -> new FileManager().loadIncidents(invalidNumber));
 
         Path malformed = temporaryDirectory.resolve("malformed.csv");
         Files.writeString(malformed, INCIDENT_HEADER + "\n"
                 + "I-1,A-1,Bird,\"unclosed,2,Injured,Colombo,1,false,,"
-                + "+94771234567,High,Pending Assignment,\n");
+                + "0771234567,High,Pending Assignment,\n");
         assertThrows(InvalidCsvDataException.class,
                 () -> new FileManager().loadIncidents(malformed));
     }
@@ -260,7 +260,7 @@ class FileManagerTest {
         Path incidentsCsv = temporaryDirectory.resolve("utf8.csv");
         Files.writeString(incidentsCsv, "\uFEFF" + INCIDENT_HEADER + "\n\n"
                 + "I-UTF,A-UTF,Bird,\"Hornbill é\",2,Injured,Colombo,1,false,,"
-                + "+94771234567,High,Pending Assignment,\n",
+                + "0771234567,High,Pending Assignment,\n",
                 java.nio.charset.StandardCharsets.UTF_8);
 
         List<RescueIncident> loaded = new FileManager().loadIncidents(incidentsCsv);
@@ -428,7 +428,7 @@ class FileManagerTest {
                 "M-TEAM-SAVE",
                 "Alex",
                 "Rescuer",
-                "+94770000000"
+                "0770000000"
         ));
 
         fileManager.saveTeam(team);
@@ -557,7 +557,7 @@ class FileManagerTest {
                 1,
                 false,
                 "Climbing equipment",
-                "+94771234567",
+                "0771234567",
                 Priority.HIGH
         );
     }
