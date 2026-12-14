@@ -10,18 +10,22 @@ import java.io.PrintStream;
 public class ConsoleOutput {
     private final PrintStream output;
 
+    // Handles console output.
     public ConsoleOutput(PrintStream output) {
         if (output == null) {
+            // Handles illegal argument exception.
             throw new IllegalArgumentException("Console output cannot be null.");
         }
         this.output = output;
     }
 
+    // Handles print menu.
     public void printMenu() {
         printMainHeader();
         printFullMenuOptions();
     }
 
+    // Handles print main header.
     private void printMainHeader() {
         output.println();
         output.println("========================================");
@@ -29,6 +33,7 @@ public class ConsoleOutput {
         output.println("========================================");
     }
 
+    // Handles print full menu options.
     private void printFullMenuOptions() {
         output.println("1. Report New Incident");
         output.println("2. View All Incidents");
@@ -45,6 +50,7 @@ public class ConsoleOutput {
         output.println("13. Exit");
     }
 
+    // Handles print menu.
     public void printMenu(Role role) {
         printMainHeader();
         switch (role) {
@@ -63,6 +69,7 @@ public class ConsoleOutput {
                 break;
             case RESCUE_COORDINATOR:
                 output.println("COORDINATOR MENU");
+              // Handles print full menu options.
                 printFullMenuOptions();
                 break;
             case RESCUE_TEAM_MEMBER:
@@ -74,11 +81,13 @@ public class ConsoleOutput {
                 output.println("5. Exit");
                 break;
             default:
+                // Handles illegal argument exception.
                 throw new IllegalArgumentException(
                         "A staff, coordinator, or team role is required.");
         }
     }
 
+    // Handles print public reporter menu.
     public void printPublicReporterMenu() {
         output.println();
         output.println("PUBLIC REPORTER");
@@ -86,10 +95,12 @@ public class ConsoleOutput {
         output.println("2. Exit");
     }
 
+    // Handles print incident.
     public void printIncident(RescueIncident incident) {
         output.println(incident.getIncidentSummary());
     }
 
+    // Handles print team.
     public void printTeam(RescueTeam team) {
         output.println(team);
         output.println("  Animal categories: "
@@ -108,6 +119,7 @@ public class ConsoleOutput {
                 : team.getAvailableEquipment()));
     }
 
+    // Handles print message.
     public void printMessage(String message) {
         output.println(message);
     }

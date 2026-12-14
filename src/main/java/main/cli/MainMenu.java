@@ -43,6 +43,7 @@ public class MainMenu implements Menu {
     private boolean loggedOut;
     private Role activeRole;
 
+    // Handles main menu.
     public MainMenu(
             ConsoleInput input,
             ConsoleOutput output,
@@ -57,6 +58,7 @@ public class MainMenu implements Menu {
                 new OtpService());
     }
 
+    // Handles main menu.
     public MainMenu(
             ConsoleInput input,
             ConsoleOutput output,
@@ -100,6 +102,7 @@ public class MainMenu implements Menu {
         runLoop();
     }
 
+    // Handles run loop.
     private void runLoop() {
         running = true;
         loggedOut = false;
@@ -117,6 +120,7 @@ public class MainMenu implements Menu {
                     dispatchForRole(selection);
                 }
             } catch (ConsoleInput.ConsoleReadException exception) {
+              // Handles stop after input error.
                 stopAfterInputError("Error: " + exception.getMessage());
             } catch (ConsoleInput.EndOfInputException exception) {
                 stopAfterInputError("Input ended. Exiting.");
@@ -128,6 +132,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    // Handles dispatch for role.
     private void dispatchForRole(int selection) {
         if (activeRole == Role.ORGANIZATION_STAFF) {
             switch (selection) {
@@ -165,17 +170,20 @@ public class MainMenu implements Menu {
         }
     }
 
+    // Handles logout.
     private void logout() {
         output.printMessage("Logged out.");
         loggedOut = true;
         running = false;
     }
 
+    // Handles exit.
     private void exit() {
         output.printMessage("Goodbye.");
         running = false;
     }
 
+    // Handles invalid role selection.
     private void invalidRoleSelection(int maximum) {
         output.printMessage("Invalid selection. Choose a number from 1 to "
                 + maximum + ".");
@@ -185,6 +193,7 @@ public class MainMenu implements Menu {
         return loggedOut;
     }
 
+    // Handles run public reporter.
     public void runPublicReporter() {
         running = true;
         while (running) {
@@ -200,6 +209,7 @@ public class MainMenu implements Menu {
                     output.printMessage("Invalid selection. Choose 1 or 2.");
                 }
             } catch (ConsoleInput.ConsoleReadException exception) {
+              // Handles stop after input error.
                 stopAfterInputError("Error: " + exception.getMessage());
             } catch (ConsoleInput.EndOfInputException exception) {
                 stopAfterInputError("Input ended. Exiting.");
@@ -220,6 +230,7 @@ public class MainMenu implements Menu {
         output.printMessage("Error: " + exception.getMessage());
     }
 
+    // Handles dispatch.
     private void dispatch(int selection) {
         switch (selection) {
             case 1:
@@ -269,6 +280,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    // Handles report new incident.
     private void reportNewIncident() {
         Animal animal = readAnimal();
         String location = input.readRequired("Approximate location: ");
@@ -308,6 +320,7 @@ public class MainMenu implements Menu {
         output.printIncident(incident);
     }
 
+    // Reads or checks read reporter contact.
     private String readReporterContact() {
         IncidentValidator validator = new IncidentValidator();
         for (int attempt = 1; attempt <= 3; attempt++) {
@@ -328,6 +341,7 @@ public class MainMenu implements Menu {
         return null;
     }
 
+    // verify reporter otp.
     private boolean verifyReporterOtp(String contact) {
         String code = otpService.generateCode();
         output.printMessage("Demo OTP for " + contact + ": " + code);
@@ -346,6 +360,7 @@ public class MainMenu implements Menu {
         return false;
     }
 
+    // read animal.
     private Animal readAnimal() {
         String animalType = input.readAnimalType();
         String animalId = "AN-" + java.util.UUID.randomUUID()
@@ -357,6 +372,7 @@ public class MainMenu implements Menu {
         return Animal.addAnimalType(animalType, animalId, species, age, condition);
     }
 
+    //view all incidents.
     private void viewAllIncidents() {
         displayIncidents(
                 incidentManager.getAllIncidents(),
@@ -364,6 +380,7 @@ public class MainMenu implements Menu {
         );
     }
 
+    // view assigned incidents.
     private void viewAssignedIncidents() {
         List<RescueIncident> assignedIncidents = new ArrayList<>();
         for (RescueIncident incident : incidentManager.getAllIncidents()) {
@@ -374,6 +391,7 @@ public class MainMenu implements Menu {
         displayIncidents(assignedIncidents, "There are no assigned incidents.");
     }
 
+    //display incidents.
     private void displayIncidents(
             List<RescueIncident> incidents,
             String emptyMessage
@@ -388,6 +406,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    //view incident details.
     private void viewIncidentDetails() {
         List<RescueIncident> incidents = incidentManager.getAllIncidents();
         if (incidents.isEmpty()) {
@@ -423,6 +442,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    //view incidents by priority.
     private void viewIncidentsByPriority() {
         List<RescueIncident> unresolved = new ArrayList<>();
         for (RescueIncident incident : incidentManager.getAllIncidents()) {
@@ -468,6 +488,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    //assess incident priority.
     private void assessIncidentPriority() {
         List<RescueIncident> incidents = incidentManager.getAllIncidents();
         if (incidents.isEmpty()) {
@@ -516,6 +537,7 @@ public class MainMenu implements Menu {
         output.printMessage("Priority saved as " + assessedPriority + ".");
     }
 
+    // read priority.
     private Priority readPriority() {
         while (true) {
             try {
@@ -527,6 +549,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    //register rescue team.
     private void registerRescueTeam() {
         while (true) {
             RescueTeam team = readRescueTeamDetails();
@@ -551,6 +574,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    //read rescue team details.
     private RescueTeam readRescueTeamDetails() {
         TeamRegistrationDraft draft = new TeamRegistrationDraft();
         draft.teamId = readRescueTeamId();
@@ -591,6 +615,7 @@ public class MainMenu implements Menu {
         return team;
     }
 
+    //validate and correct team fields.
     private void validateAndCorrectTeamFields(TeamRegistrationDraft draft) {
         while (true) {
             List<String> errors = new ArrayList<>();
@@ -631,6 +656,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    // Returns is positive integer.
     private static boolean isPositiveInteger(String value) {
         if (value == null || value.isEmpty()) {
             return false;
@@ -642,6 +668,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    // Returns has only supported animal categories.
     private static boolean hasOnlySupportedAnimalCategories(String value) {
         List<String> categories = splitCommaSeparated(value);
         if (categories.isEmpty()) {
@@ -655,6 +682,7 @@ public class MainMenu implements Menu {
         return true;
     }
 
+    //normalize animal categories.
     private static List<String> normalizeAnimalCategories(String value) {
         List<String> normalized = new ArrayList<>();
         for (String category : splitCommaSeparated(value)) {
@@ -666,6 +694,7 @@ public class MainMenu implements Menu {
         return normalized;
     }
 
+    //normalize animal category.
     private static String normalizeAnimalCategory(String value) {
         if (value.equalsIgnoreCase("Bird")) {
             return "Bird";
@@ -679,6 +708,7 @@ public class MainMenu implements Menu {
         return null;
     }
 
+    //read rescue team id.
     private String readRescueTeamId() {
         while (true) {
             String teamId = input.readRequired(
@@ -693,6 +723,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    // read team members.
     private List<RescueTeamMember> readTeamMembers() {
         List<RescueTeamMember> members = new ArrayList<>();
         while (input.readYesNo("Add a team member? (Yes/No): ")) {
@@ -717,6 +748,7 @@ public class MainMenu implements Menu {
         return members;
     }
 
+    // read team member phone number.
     private String readTeamMemberPhoneNumber() {
         while (true) {
             String phoneNumber = input.readRequired("Member phone number: ");
@@ -730,6 +762,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    // Updates add equipment.
     private void addEquipment(RescueTeam team) {
         while (true) {
             String entries = input.readOptional(
@@ -769,6 +802,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    // view rescue teams.
     private void viewRescueTeams() {
         List<RescueTeam> teams = rescueTeamManager.getAllTeams();
         if (teams.isEmpty()) {
@@ -781,6 +815,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    // search suitable teams.
     private void searchSuitableTeams() {
         String category = input.readRequired("Animal category to search (Bird, Mammal, Reptile): ");
         String requiredSkill = input.readOptional("Required rescue skill (optional): ");
@@ -807,6 +842,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    // Returns has rescue skill.
     private static boolean hasRescueSkill(RescueTeam team, String skill) {
         for (String availableSkill : team.getRescueSkills()) {
             if (availableSkill.equalsIgnoreCase(skill.trim())) {
@@ -816,6 +852,7 @@ public class MainMenu implements Menu {
         return false;
     }
 
+    // Updates assign rescue team.
     private void assignRescueTeam() {
         List<RescueIncident> pendingIncidents = getPendingIncidents();
         pendingIncidents.sort((first, second) -> Integer.compare(
@@ -922,6 +959,7 @@ public class MainMenu implements Menu {
                 + incidentId + ".");
     }
 
+    // Updates incident status.
     private void updateIncidentStatus() {
         List<RescueIncident> assignedIncidents = new ArrayList<>();
         for (RescueIncident incident : incidentManager.getAllIncidents()) {
@@ -1007,6 +1045,7 @@ public class MainMenu implements Menu {
         output.printMessage("Incident status updated to " + status + ".");
     }
 
+    //read next incident status.
     private IncidentStatus readNextIncidentStatus(IncidentStatus currentStatus) {
         if (currentStatus == IncidentStatus.ASSIGNED) {
             output.printMessage("Choose the new status:");
@@ -1032,6 +1071,7 @@ public class MainMenu implements Menu {
                 "This assigned task has no valid status updates.");
     }
 
+    // generate rescue report.
     private void generateRescueReport() {
         output.printMessage("Choose report type:");
         output.printMessage("1. Daily rescue summary");
@@ -1078,6 +1118,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    //read report date.
     private LocalDate readReportDate(boolean dailySummary) {
         output.printMessage("Choose date filter:");
         output.printMessage("1. Today");
@@ -1095,6 +1136,7 @@ public class MainMenu implements Menu {
         return choice == 2 ? null : readSpecificDate();
     }
 
+    //read specific date.
     private LocalDate readSpecificDate() {
         while (true) {
             String value = input.readRequired("Report date (YYYY-MM-DD): ");
@@ -1106,6 +1148,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    //read choice.
     private int readChoice(int minimum, int maximum, String errorMessage) {
         while (true) {
             int choice = input.readMenuSelection();
@@ -1116,6 +1159,7 @@ public class MainMenu implements Menu {
         }
     }
 
+    //view pending incidents.
     private void viewPendingIncidents() {
         displayIncidents(
                 getPendingIncidents(),
@@ -1123,6 +1167,7 @@ public class MainMenu implements Menu {
         );
     }
 
+    // Returns get pending incidents.
     private List<RescueIncident> getPendingIncidents() {
         List<RescueIncident> pending = new ArrayList<>();
         for (RescueIncident incident : incidentManager.getAllIncidents()) {
@@ -1134,6 +1179,7 @@ public class MainMenu implements Menu {
         return pending;
     }
 
+    //split comma separated.
     private static List<String> splitCommaSeparated(String value) {
         if (value == null || value.trim().isEmpty()) {
             return List.of();

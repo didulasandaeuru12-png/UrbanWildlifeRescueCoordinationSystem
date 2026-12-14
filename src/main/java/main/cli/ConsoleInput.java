@@ -12,8 +12,10 @@ public class ConsoleInput {
     private final BufferedReader reader;
     private final PrintStream output;
 
+    // Handles console input.
     public ConsoleInput(BufferedReader reader, PrintStream output) {
         if (reader == null || output == null) {
+            // Handles illegal argument exception.
             throw new IllegalArgumentException(
                     "Console reader and output cannot be null."
             );
@@ -23,6 +25,7 @@ public class ConsoleInput {
     }
 
     public String readRequired(String prompt) {
+
         while (true) {
             String value = readLine(prompt);
             if (!value.trim().isEmpty()) {
@@ -36,19 +39,23 @@ public class ConsoleInput {
         return readLine(prompt).trim();
     }
 
+    // Reads or checks read positive integer.
     public int readPositiveInteger(String prompt) {
         return readIntegerAtLeast(prompt, 1, "greater than zero");
     }
 
+    // Reads or checks read non negative integer.
     public int readNonNegativeInteger(String prompt) {
         return readIntegerAtLeast(prompt, 0, "zero or greater");
     }
 
+    // Reads or checks read integer at least.
     private int readIntegerAtLeast(
             String prompt,
             int minimum,
             String requirement
     ) {
+
         while (true) {
             String value = readLine(prompt).trim();
             try {
@@ -57,7 +64,6 @@ public class ConsoleInput {
                     return parsed;
                 }
             } catch (NumberFormatException ignored) {
-                // The user receives a validation message below.
             }
             output.println("Enter a whole number " + requirement + ".");
         }
@@ -86,6 +92,7 @@ public class ConsoleInput {
         }
     }
 
+    // Reads or checks read yes no.
     public boolean readYesNo(String prompt) {
         while (true) {
             String value = readLine(prompt).trim();
@@ -111,6 +118,7 @@ public class ConsoleInput {
         }
     }
 
+    // Reads or checks read incident status.
     public IncidentStatus readIncidentStatus() {
         while (true) {
             try {
@@ -123,6 +131,7 @@ public class ConsoleInput {
         }
     }
 
+    // Reads or checks read line.
     private String readLine(String prompt) {
         output.print(prompt);
         output.flush();
@@ -140,12 +149,14 @@ public class ConsoleInput {
     }
 
     public static final class ConsoleReadException extends RuntimeException {
+        // Handles console read exception.
         private ConsoleReadException(String message, IOException cause) {
             super(message, cause);
         }
     }
 
     public static final class EndOfInputException extends RuntimeException {
+        // Handles end of input exception.
         private EndOfInputException() {
             super("Console input has ended.");
         }

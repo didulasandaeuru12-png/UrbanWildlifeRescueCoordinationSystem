@@ -113,6 +113,7 @@ public class IncidentProcessor implements AutoCloseable {
         );
     }
 
+    //process report
     public synchronized Future<RescueIncident> processReportAsync(
             IncomingReport report
     ) {
@@ -122,6 +123,7 @@ public class IncidentProcessor implements AutoCloseable {
         return executor.submit(createProcessingTask(report));
     }
 
+    // process reports
     public synchronized List<Future<RescueIncident>> processReports(
             Collection<IncomingReport> reports
     ) {
@@ -136,6 +138,7 @@ public class IncidentProcessor implements AutoCloseable {
         return Collections.unmodifiableList(futures);
     }
 
+    // calculate priorities.
     public synchronized List<Future<RescueIncident>> calculatePriorities(
             Collection<RescueIncident> incidents
     ) {
@@ -154,6 +157,7 @@ public class IncidentProcessor implements AutoCloseable {
         return Collections.unmodifiableList(futures);
     }
 
+    //search suitable teams.
     public synchronized List<Future<TeamSearchResult>> searchSuitableTeams(
             Collection<RescueIncident> pendingIncidents,
             Collection<RescueTeam> teams
@@ -196,6 +200,7 @@ public class IncidentProcessor implements AutoCloseable {
         return Collections.unmodifiableList(futures);
     }
 
+    // Updates shutdown.
     public synchronized void shutdown() {
         executor.shutdown();
         try {
@@ -229,15 +234,18 @@ public class IncidentProcessor implements AutoCloseable {
         }
     }
 
+    // Returns is shutdown.
     public boolean isShutdown() {
         return executor.isShutdown();
     }
 
     @Override
+    // Handles close.
     public void close() {
         shutdown();
     }
 
+    // Handles create processing task.
     private Callable<RescueIncident> createProcessingTask(
             IncomingReport report
     ) {
@@ -258,12 +266,14 @@ public class IncidentProcessor implements AutoCloseable {
         };
     }
 
+    // copy and validate incidents.
     private static List<RescueIncident> copyAndValidateIncidents(
             Collection<RescueIncident> incidents
     ) {
         return copyAndValidateEntries(incidents, "Incident collection");
     }
 
+    //copy and validate entries.
     private static <T> List<T> copyAndValidateEntries(
             Collection<T> entries,
             String collectionName
@@ -280,6 +290,7 @@ public class IncidentProcessor implements AutoCloseable {
         return snapshot;
     }
 
+    // Returns cancel queued tasks.
     private static void cancelQueuedTasks(List<Runnable> queuedTasks) {
         for (Runnable queuedTask : queuedTasks) {
             if (queuedTask instanceof Future<?>) {
@@ -291,6 +302,7 @@ public class IncidentProcessor implements AutoCloseable {
     private static final class CallerRunsBackpressure
             implements RejectedExecutionHandler {
         @Override
+        //rejected execution.
         public void rejectedExecution(
                 Runnable task,
                 ThreadPoolExecutor executor
@@ -318,10 +330,12 @@ public class IncidentProcessor implements AutoCloseable {
             );
         }
 
+        // Returns get incident id.
         public String getIncidentId() {
             return incidentId;
         }
 
+        // Returns get suitable teams.
         public List<RescueTeam> getSuitableTeams() {
             return suitableTeams;
         }
@@ -351,6 +365,7 @@ public class IncidentProcessor implements AutoCloseable {
             this.reporterContact = reporterContact;
         }
 
+        //snapshot animal.
         private static Animal snapshotAnimal(Animal animal) {
             if (animal == null) {
                 return null;

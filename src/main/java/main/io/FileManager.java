@@ -100,14 +100,17 @@ public class FileManager {
         this.dataDirectory = dataDirectory;
     }
 
+    //load incidents.
     public List<RescueIncident> loadIncidents() {
         return loadIncidents(dataDirectory.resolve("incidents.csv"));
     }
 
+    //load existing incident from csv.
     public List<RescueIncident> loadExistingIncidentFromCSV() {
         return loadIncidents();
     }
 
+    //load incidents.
     public synchronized List<RescueIncident> loadIncidents(Path csvPath) {
         Path normalizedPath = normalizePath(csvPath);
         ReentrantLock lock = lockFor(normalizedPath);
@@ -119,6 +122,7 @@ public class FileManager {
         }
     }
 
+    //load incidents locked.
     private List<RescueIncident> loadIncidentsLocked(Path csvPath) {
         List<List<String>> rows = readCsv(csvPath, INCIDENT_HEADERS, "incident");
         Map<String, RescueIncident> incidents = new LinkedHashMap<>();
@@ -203,14 +207,17 @@ public class FileManager {
         return Collections.unmodifiableList(new ArrayList<>(incidents.values()));
     }
 
+    //save incident.
     public void saveIncident(RescueIncident incident) {
         saveIncident(dataDirectory.resolve("incidents.csv"), incident);
     }
 
+    //save new incident.
     public void saveNewIncident(RescueIncident incident) {
         saveIncident(incident);
     }
 
+    //save incident.
     public synchronized void saveIncident(
             Path csvPath,
             RescueIncident incident
@@ -237,10 +244,12 @@ public class FileManager {
         }
     }
 
+    // Updates incident.
     public void updateIncident(RescueIncident incident) {
         updateIncident(dataDirectory.resolve("incidents.csv"), incident);
     }
 
+    // Updates incident.
     public synchronized void updateIncident(
             Path csvPath,
             RescueIncident incident
@@ -278,10 +287,12 @@ public class FileManager {
         }
     }
 
+    //save team assignment.
     public void saveTeamAssignment(RescueIncident incident) {
         saveTeamAssignment(dataDirectory.resolve("incidents.csv"), incident);
     }
 
+    //save team assignment.
     public void saveTeamAssignment(
             Path csvPath,
             RescueIncident incident
@@ -300,22 +311,27 @@ public class FileManager {
         updateIncident(csvPath, incident);
     }
 
+    //save incident status.
     public void saveIncidentStatus(RescueIncident incident) {
         saveIncidentStatus(dataDirectory.resolve("incidents.csv"), incident);
     }
 
+    //save incident status.
     public void saveIncidentStatus(Path csvPath, RescueIncident incident) {
         updateIncident(csvPath, incident);
     }
 
+    //load teams.
     public List<RescueTeam> loadTeams() {
         return loadTeams(dataDirectory.resolve("teams.csv"));
     }
 
+    //load rescue team info from csv.
     public List<RescueTeam> loadRescueTeamInfoFromCSV() {
         return loadTeams();
     }
 
+    //load teams.
     public synchronized List<RescueTeam> loadTeams(Path csvPath) {
         Path normalizedPath = normalizePath(csvPath);
         ReentrantLock lock = lockFor(normalizedPath);
@@ -327,6 +343,7 @@ public class FileManager {
         }
     }
 
+    //load teams locked.
     private List<RescueTeam> loadTeamsLocked(Path csvPath) {
         List<List<String>> rows = readCsv(csvPath, TEAM_HEADERS, "team");
         Map<String, RescueTeam> teams = new LinkedHashMap<>();
@@ -390,10 +407,12 @@ public class FileManager {
         return Collections.unmodifiableList(new ArrayList<>(teams.values()));
     }
 
+    //save team.
     public void saveTeam(RescueTeam team) {
         saveTeam(dataDirectory.resolve("teams.csv"), team);
     }
 
+    //save team.
     public synchronized void saveTeam(Path csvPath, RescueTeam team) {
         validateTeamForSaving(team);
         Path normalizedPath = normalizePath(csvPath);
@@ -417,22 +436,26 @@ public class FileManager {
         }
     }
 
+    // Updates team.
     public void updateTeam(RescueTeam team) {
         updateTeam(dataDirectory.resolve("teams.csv"), team);
     }
 
+    //generate completed incident report.
     public Path generateCompletedIncidentReport() {
         Path report = createReportGenerator().generateCompletedIncidentReport();
         rememberReport(report);
         return report;
     }
 
+    //generate pending incident report.
     public Path generatePendingIncidentReport() {
         Path report = createReportGenerator().generatePendingIncidentReport();
         rememberReport(report);
         return report;
     }
 
+    //view report.
     public List<String> viewReport(Path reportPath) {
         Path safePath = validateReportPath(reportPath);
         try {
@@ -443,6 +466,7 @@ public class FileManager {
         }
     }
 
+    //delete report.
     public boolean deleteReport(Path reportPath) {
         Path safePath = validateReportPath(reportPath);
         try {
@@ -453,18 +477,22 @@ public class FileManager {
         }
     }
 
+    // Returns get document id.
     public synchronized String getDocumentId() {
         return documentId;
     }
 
+    // Returns get document name.
     public synchronized String getDocumentName() {
         return documentName;
     }
 
+    // Returns get generated date.
     public synchronized LocalDate getGeneratedDate() {
         return generatedDate;
     }
 
+    //create report generator.
     private ReportGenerator createReportGenerator() {
         Path teamsFile = dataDirectory.resolve("teams.csv");
         if (Files.exists(teamsFile)) {
@@ -480,12 +508,14 @@ public class FileManager {
         return new ReportGenerator(manager, dataDirectory.resolve("reports"));
     }
 
+    //remember report.
     private synchronized void rememberReport(Path reportPath) {
         documentId = UUID.randomUUID().toString();
         documentName = reportPath.getFileName().toString();
         generatedDate = LocalDate.now();
     }
 
+    //validate report path.
     private Path validateReportPath(Path reportPath) {
         if (reportPath == null) {
             throw new IllegalArgumentException("Report path cannot be null.");
@@ -500,6 +530,7 @@ public class FileManager {
         return normalizedPath;
     }
 
+    // Updates team.
     public synchronized void updateTeam(Path csvPath, RescueTeam team) {
         validateTeamForSaving(team);
         Path normalizedPath = normalizePath(csvPath);
@@ -533,6 +564,7 @@ public class FileManager {
         }
     }
 
+    //read csv.
     private List<List<String>> readCsv(
             Path csvPath,
             List<String> expectedHeaders,
@@ -589,6 +621,7 @@ public class FileManager {
         return rows;
     }
 
+    //validate headers.
     private static void validateHeaders(
             List<String> actualHeaders,
             List<String> expectedHeaders,
@@ -611,6 +644,7 @@ public class FileManager {
         }
     }
 
+    //parse csv line.
     private static List<String> parseCsvLine(
             String line,
             Path csvPath,
@@ -661,6 +695,7 @@ public class FileManager {
         return fields;
     }
 
+    //create animal.
     private Animal createAnimal(List<String> fields, int lineNumber) {
         String animalId = required(fields.get(1), "animalId", lineNumber);
         String animalType = required(fields.get(2), "animalType", lineNumber);
@@ -688,6 +723,7 @@ public class FileManager {
         }
     }
 
+    //parse equipment.
     private void parseEquipment(
             String value,
             RescueTeam team,
@@ -716,6 +752,7 @@ public class FileManager {
         }
     }
 
+    //parse members.
     private void parseMembers(String value, RescueTeam team, int lineNumber) {
         for (String item : splitEntries(value)) {
             String[] parts = item.split("\\|", -1);
@@ -740,6 +777,7 @@ public class FileManager {
         }
     }
 
+    // Updates add delimited values.
     private static void addDelimitedValues(
             String value,
             java.util.function.Function<String, Boolean> add,
@@ -756,6 +794,7 @@ public class FileManager {
         }
     }
 
+    //split entries.
     private static List<String> splitEntries(String value) {
         if (value == null || value.trim().isEmpty()) {
             return Collections.emptyList();
@@ -763,6 +802,7 @@ public class FileManager {
         return Arrays.asList(value.split(";", -1));
     }
 
+    // Handles parse integer.
     private static int parseInteger(String value, String field, int lineNumber) {
         try {
             return Integer.parseInt(value.trim());
@@ -775,6 +815,7 @@ public class FileManager {
         }
     }
 
+    //parse boolean.
     private static boolean parseBoolean(
             String value,
             String field,
@@ -793,6 +834,7 @@ public class FileManager {
         );
     }
 
+    //required.
     private static String required(String value, String field, int lineNumber) {
         if (value == null || value.trim().isEmpty()) {
             throw invalidRecord("required field '" + field + "' is empty", lineNumber);
@@ -800,6 +842,7 @@ public class FileManager {
         return value.trim();
     }
 
+    //parse value.
     private static <T> T parseValue(
             ValueParser<T> parser,
             String field,
@@ -816,6 +859,7 @@ public class FileManager {
         }
     }
 
+    //invalid record.
     private static InvalidCsvDataException invalidRecord(
             String message,
             int lineNumber
@@ -825,6 +869,7 @@ public class FileManager {
         );
     }
 
+    //invalid record.
     private static InvalidCsvDataException invalidRecord(
             String message,
             int lineNumber,
@@ -836,14 +881,17 @@ public class FileManager {
         );
     }
 
+    //read incidents for writing.
     private List<RescueIncident> readIncidentsForWriting(Path csvPath) {
         return readRecordsForWriting(csvPath, this::loadIncidents);
     }
 
+    // read teams for writing.
     private List<RescueTeam> readTeamsForWriting(Path csvPath) {
         return readRecordsForWriting(csvPath, this::loadTeams);
     }
 
+    //read records for writing.
     private <T> List<T> readRecordsForWriting(
             Path csvPath,
             Function<Path, List<T>> loader
@@ -859,6 +907,7 @@ public class FileManager {
         return new ArrayList<>(loader.apply(csvPath));
     }
 
+    //validate team for saving.
     private static void validateTeamForSaving(RescueTeam team) {
         if (team == null || !team.validateTeam()) {
             throw new InvalidTeamException(
@@ -867,6 +916,7 @@ public class FileManager {
         }
     }
 
+    //validate incident for saving.
     private void validateIncidentForSaving(RescueIncident incident) {
         if (incident == null) {
             throw new IllegalArgumentException("Incident cannot be null.");
@@ -892,6 +942,7 @@ public class FileManager {
         }
     }
 
+    //cache assigned team.
     private void cacheAssignedTeam(RescueIncident incident) {
         synchronized (incident) {
             if (incident.getAssignedTeam() != null) {
@@ -903,6 +954,7 @@ public class FileManager {
         }
     }
 
+    //write incidents atomically.
     private void writeIncidentsAtomically(
             Path csvPath,
             List<RescueIncident> incidents
@@ -911,6 +963,7 @@ public class FileManager {
                 csvPath, INCIDENT_HEADERS, incidents, FileManager::serializeIncident);
     }
 
+    //write teams atomically.
     private void writeTeamsAtomically(
             Path csvPath,
             List<RescueTeam> teams
@@ -919,6 +972,7 @@ public class FileManager {
                 csvPath, TEAM_HEADERS, teams, FileManager::serializeTeam);
     }
 
+    //write records atomically.
     private <T> void writeRecordsAtomically(
             Path csvPath,
             List<String> headers,
@@ -965,12 +1019,12 @@ public class FileManager {
                 try {
                     Files.deleteIfExists(temporaryFile);
                 } catch (IOException exception) {
-                    // Cleanup is best-effort; the target CSV is already intact.
                 }
             }
         }
     }
 
+    //serialize team.
     private static String serializeTeam(RescueTeam team) {
         synchronized (team) {
             List<String> equipment = new ArrayList<>();
@@ -1012,6 +1066,7 @@ public class FileManager {
         }
     }
 
+    //safe delimited values.
     private static List<String> safeDelimitedValues(
             java.util.Collection<String> values
     ) {
@@ -1022,6 +1077,7 @@ public class FileManager {
         return safeValues;
     }
 
+    //csv list value.
     private static String csvListValue(String value) {
         if (value.contains(";") || value.contains("|")
                 || value.contains("\n") || value.contains("\r")) {
@@ -1032,6 +1088,7 @@ public class FileManager {
         return value;
     }
 
+    //serialize incident.
     private static String serializeIncident(RescueIncident incident) {
         synchronized (incident) {
             Animal animal = incident.getAnimal();
@@ -1062,6 +1119,7 @@ public class FileManager {
         }
     }
 
+    //serialize csv fields.
     private static String serializeCsvFields(List<String> fields) {
         List<String> escapedFields = new ArrayList<>(fields.size());
         for (String field : fields) {
@@ -1070,6 +1128,7 @@ public class FileManager {
         return String.join(",", escapedFields);
     }
 
+    //escape csv value.
     private static String escapeCsvValue(String value) {
         if (value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) {
             throw new IllegalArgumentException(
@@ -1083,6 +1142,7 @@ public class FileManager {
         return value;
     }
 
+    //normalize path.
     private static Path normalizePath(Path csvPath) {
         if (csvPath == null) {
             throw new IllegalArgumentException("CSV path cannot be null.");
@@ -1090,6 +1150,7 @@ public class FileManager {
         return csvPath.toAbsolutePath().normalize();
     }
 
+    //lock for.
     private static ReentrantLock lockFor(Path csvPath) {
         return FILE_LOCKS.computeIfAbsent(csvPath, ignored -> new ReentrantLock());
     }

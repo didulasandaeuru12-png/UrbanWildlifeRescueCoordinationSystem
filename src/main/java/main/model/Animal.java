@@ -17,6 +17,7 @@ public abstract class Animal {
 
     public abstract String getAnimalType();
 
+    // Updates add animal type.
     public static Animal addAnimalType(
             String animalType,
             String animalId,
@@ -40,11 +41,11 @@ public abstract class Animal {
         }
     }
 
-
     public synchronized AnimalCondition getAnimalCondition() {
         return condition;
     }
 
+    // Handles validate animal.
     public synchronized boolean validateAnimal() {
         return animalId != null && !animalId.trim().isEmpty()
                 && species != null && !species.trim().isEmpty()
@@ -60,6 +61,7 @@ public abstract class Animal {
         setCondition(AnimalCondition.fromString(newCondition));
     }
 
+    // Returns get details.
     public synchronized String getDetails() {
         return "Animal ID: " + animalId
                 + ", Type: " + getAnimalType()

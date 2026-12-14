@@ -4,7 +4,7 @@ import java.security.SecureRandom;
 import java.util.Locale;
 import java.util.function.Supplier;
 
-/** Generates and verifies the console demo OTP used during incident reporting. */
+// Generates and verifies the console demo OTP
 public class OtpService {
     private static final int CODE_LENGTH = 6;
     private static final int CODE_RANGE = 1_000_000;

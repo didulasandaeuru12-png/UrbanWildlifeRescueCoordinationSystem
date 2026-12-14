@@ -21,6 +21,7 @@ public class Equipment {
         this.available = quantity > 0;
     }
 
+    //validate equipment.
     public synchronized boolean validateEquipment() {
         return equipmentId != null && !equipmentId.trim().isEmpty()
                 && name != null && !name.trim().isEmpty()

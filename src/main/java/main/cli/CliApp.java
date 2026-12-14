@@ -17,7 +17,7 @@ import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-
+// Stores the objects needed to run the CLI.
 public class CliApp {
     private final BufferedReader reader;
     private final PrintStream console;
@@ -29,6 +29,7 @@ public class CliApp {
     private final FileManager fileManager;
     private final OtpService otpService;
 
+    // Handles cli app.
     public CliApp(
             BufferedReader reader,
             PrintStream console,
@@ -41,9 +42,9 @@ public class CliApp {
     ) {
         this(reader, console, incidentManager, priorityCalculator,
                 rescueTeamManager, teamMatcher, reportGenerator, fileManager,
+                // Handles otp service.
                 new OtpService());
     }
-
     public CliApp(
             BufferedReader reader,
             PrintStream console,
@@ -55,10 +56,12 @@ public class CliApp {
             FileManager fileManager,
             OtpService otpService
     ) {
+        // Checks that all required dependencies were provided.
         if (reader == null || console == null || incidentManager == null
                 || priorityCalculator == null || rescueTeamManager == null
                 || teamMatcher == null || reportGenerator == null
                 || fileManager == null || otpService == null) {
+            // Handles illegal argument exception.
             throw new IllegalArgumentException(
                     "Application dependencies cannot be null."
             );
@@ -73,25 +76,29 @@ public class CliApp {
         this.fileManager = fileManager;
         this.otpService = otpService;
     }
-
+    // Creates app and loads saved teams and incidents.
     public static CliApp createDefault(
             BufferedReader reader,
             PrintStream console
     ) {
+        // Creates or calculates create default.
         return createDefault(Path.of("data"), reader, console);
     }
 
+    // Creates or calculates create default.
     public static CliApp createDefault(
             Path dataDirectory,
             BufferedReader reader,
             PrintStream console
     ) {
         if (dataDirectory == null) {
+            // Handles illegal argument exception.
             throw new IllegalArgumentException("Data directory cannot be null.");
         }
         FileManager fileManager = new FileManager(dataDirectory);
         PriorityCalculator priorityCalculator = new PriorityCalculator();
         IncidentManager incidentManager =
+                // Handles incident manager.
                 new IncidentManager(priorityCalculator);
 
         List<RescueTeam> teams = Files.exists(dataDirectory.resolve("teams.csv"))
@@ -111,7 +118,9 @@ public class CliApp {
                 incidentManager,
                 priorityCalculator,
                 rescueTeamManager,
+                // Handles team matcher.
                 new TeamMatcher(),
+                // Handles report generator.
                 new ReportGenerator(
                         incidentManager,
                         dataDirectory.resolve("reports")
@@ -127,8 +136,9 @@ public class CliApp {
     public void run(Role role) {
         runSession(role);
     }
-
+    // Starts the menu for the selected user role.
     public boolean runSession(Role role) {
+
         if (role == null) {
             throw new IllegalArgumentException("User role cannot be null.");
         }
@@ -139,10 +149,11 @@ public class CliApp {
         return runMenu(false, role);
     }
 
+    // Handles run public reporter.
     public void runPublicReporter() {
         runMenu(true, null);
     }
-
+    // Builds the menu.
     private boolean runMenu(boolean publicReporter, Role role) {
         try (IncidentProcessor incidentProcessor = new IncidentProcessor(
                 incidentManager,
@@ -151,7 +162,9 @@ public class CliApp {
                 2
         )) {
             MainMenu mainMenu = new MainMenu(
+                    // Handles console input.
                     new ConsoleInput(reader, console),
+                    // Handles console output.
                     new ConsoleOutput(console),
                     incidentManager,
                     rescueTeamManager,
