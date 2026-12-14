@@ -1,0 +1,19 @@
+Completed Incidents
+Generated: 2026-12-12T20:28:05.428722800
+===================
+Report date: 2026-11-27
+
+Incidents included: 1
+
+1. Incident ID: INC-1002
+   Animal: Mammal - Monkey
+   Condition: Trapped
+   Location: Dehiwala Junction
+   Number of animals: 2
+   Immediate danger: No
+   Special requirements: Protective gloves
+   Priority: High
+   Status: Completed
+   Reported date: 2026-11-27
+   Assigned team: Western Wildlife Response (TEAM-0002)
+

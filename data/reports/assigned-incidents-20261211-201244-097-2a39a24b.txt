@@ -1,0 +1,31 @@
+Assigned Incidents
+Generated: 2026-12-11T20:12:44.101690
+==================
+Report date: All dates
+
+Incidents included: 2
+
+1. Incident ID: INC-1004
+   Animal: Bird - Owl
+   Condition: Injured
+   Location: Colombo City Centre
+   Number of animals: 1
+   Immediate danger: Yes
+   Special requirements: Transport crate
+   Priority: Critical
+   Status: Assigned
+   Reported date: 2026-11-27
+   Assigned team: Colombo Bird Rescue (TEAM-0001)
+
+2. Incident ID: INC-1008
+   Animal: Bird - Owl
+   Condition: Trapped
+   Location: Kadawatha
+   Number of animals: 2
+   Immediate danger: Yes
+   Special requirements: None
+   Priority: Critical
+   Status: Assigned
+   Reported date: 2026-12-01
+   Assigned team: General Rescue Support (TEAM-0003)
+
