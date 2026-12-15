@@ -2,6 +2,7 @@ package main.cli;
 
 import main.model.AnimalCondition;
 import main.model.IncidentStatus;
+import main.util.AppLogger;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -31,6 +32,7 @@ public class ConsoleInput {
             if (!value.trim().isEmpty()) {
                 return value.trim();
             }
+            AppLogger.warning("INVALID_INPUT", "A required value was blank.");
             output.println("Please enter a value.");
         }
     }
@@ -65,6 +67,8 @@ public class ConsoleInput {
                 }
             } catch (NumberFormatException ignored) {
             }
+            AppLogger.warning("INVALID_INPUT",
+                    "Expected a whole number " + requirement + ".");
             output.println("Enter a whole number " + requirement + ".");
         }
     }
@@ -74,6 +78,8 @@ public class ConsoleInput {
         try {
             return Integer.parseInt(value);
         } catch (NumberFormatException exception) {
+            AppLogger.warning("INVALID_INPUT",
+                    "Menu selection was not a whole number.");
             return -1;
         }
     }
@@ -88,11 +94,12 @@ public class ConsoleInput {
                     || value.equals("mammal")) {
                 return value;
             }
+            AppLogger.warning("INVALID_INPUT", "Unsupported animal type.");
             output.println("Animal type must be Bird, Reptile or Mammal.");
         }
     }
 
-    // Reads or checks read yes no.
+    // Reads or checks read yes and no.
     public boolean readYesNo(String prompt) {
         while (true) {
             String value = readLine(prompt).trim();
@@ -102,6 +109,7 @@ public class ConsoleInput {
             if (value.equalsIgnoreCase("no") || value.equalsIgnoreCase("n")) {
                 return false;
             }
+            AppLogger.warning("INVALID_INPUT", "Expected Yes or No.");
             output.println("Enter Yes or No.");
         }
     }
@@ -113,6 +121,8 @@ public class ConsoleInput {
                         readLine("Animal condition (Injured, Trapped, Displaced, Abandoned): ")
                 );
             } catch (IllegalArgumentException exception) {
+                AppLogger.warning("INVALID_INPUT",
+                        "Unsupported animal condition.");
                 output.println(exception.getMessage());
             }
         }
@@ -126,6 +136,8 @@ public class ConsoleInput {
                         readLine("New status (Assigned, In Progress, Completed, Rejected): ")
                 );
             } catch (IllegalArgumentException exception) {
+                AppLogger.warning("INVALID_INPUT",
+                        "Unsupported incident status.");
                 output.println(exception.getMessage());
             }
         }

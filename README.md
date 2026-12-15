@@ -94,9 +94,13 @@ At startup, choose public incident reporting to continue without logging in,
 or choose staff/rescue login. `AuthService` checks salted PBKDF2 password
 hashes in `data/users.csv` and identifies the account role. Authenticated users
 receive role-specific menus: staff can report and review incidents and generate
-reports; coordinators have the full coordination menu; rescue team members can
-view assigned incidents and update their status. Public reporters can submit
-an incident without an account.
+reports; coordinators can review incidents, register teams, make assignments,
+and generate reports; rescue team members can
+use the shared `member` account to view and update active assignments across
+all teams. Only rescue team members can update rescue status. All rescue team members use the same username and password, so the
+application does not distinguish individual members or restrict the shared
+account to one team's assignments. Public reporters can submit an incident
+without an account.
 
 ## 6. Prerequisites
 
@@ -155,9 +159,10 @@ The application has no third-party runtime dependencies. A Java 25 runtime is
 enough to run the packaged JAR; Maven and a JDK are needed to build or test it.
 
 The coordinator menu provides incident reporting and review, team registration
-and search, assignment, status updates, reporting, and logout/exit. Staff and
-rescue team members see role-specific menus with only their available actions.
-Public reporting offers incident submission and exit.
+and search, assignment, report generation, and logout/exit. Staff also cannot
+update rescue status. Only the rescue team menu provides the status update
+action; its shared account can update active assignments across teams. Public
+reporting offers incident submission and exit.
 
 Follow the prompts for each operation. Blank required fields, numeric bounds,
 animal types, category lists, equipment syntax, and enum values are validated
@@ -181,10 +186,10 @@ exactly.
 
 ### `data/incidents.csv`
 
-Header (older files with the original 14 columns are still accepted):
+Current header (older 14-column and pre-reservation 16-column files are also accepted):
 
 ```text
-incidentId,animalId,animalType,species,animalAge,animalCondition,location,animalCount,immediateDanger,specialRequirements,reporterContact,priority,status,assignedTeamId,reportedDate,rejectionReason
+incidentId,animalId,animalType,species,animalAge,animalCondition,location,animalCount,immediateDanger,specialRequirements,reporterContact,priority,status,assignedTeamId,reportedDate,rejectionReason,reservedEquipmentIds
 ```
 
 Example:
@@ -198,7 +203,11 @@ INC-1001,A-000001,Bird,Hornbill,2,Injured,"Colombo, 07",1,true,skill:climbing,+9
 display values. Leave `assignedTeamId` empty while the incident is unassigned;
 otherwise it must reference a team in `teams.csv`.
 `reportedDate` uses `YYYY-MM-DD` and supports date-filtered reports. `rejectionReason`
-stores the explanation entered when an assigned task is rejected. The OTP shown
+stores the explanation entered when an assigned task is rejected. `reservedEquipmentIds`
+stores semicolon-separated equipment IDs reserved for an active assignment. The
+team CSV equipment quantity is reduced while an item is reserved and restored
+when the incident is unassigned, completed, or rejected. Older 14-column and
+16-column incident files remain readable. The OTP shown
 in the console is for coursework demonstration and does not send an SMS.
 
 ### `data/teams.csv`

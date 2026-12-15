@@ -26,7 +26,7 @@
 | SYS-18 | Temporary CSV cleanup | Cause CSV serialization to fail after creating its temporary output file | Do not leave a partial destination or temporary CSV behind | Destination and temporary file were absent after failure | PASS |
 | SYS-19 | Stable incident and team IDs | Attempt to change IDs after registering the objects with their managers | Preserve map keys and reject identity mutation | Both ID changes were rejected; each manager still retrieved its registered object | PASS |
 | SYS-20 | Terminal incident status | Complete an assigned incident and reject a pending incident; attempt to reopen either | Keep completed/rejected incidents terminal and preserve released team capacity | Reopening was rejected; terminal statuses and team workload remained unchanged | PASS |
-| SYS-21 | Application startup and shutdown | Launch `main.Main` with menu choice 11 | Display the main menu, exit normally, and close the incident processor | Menu displayed, `Goodbye.` printed, and Java exited with code 0 | PASS |
+| SYS-21 | Application startup and shutdown | Launch `main.Main` and choose Exit | Display the main menu, exit normally, and close the incident processor | Menu displayed, `Goodbye.` printed, and Java exited with code 0 | PASS |
 
 ## JUnit suite results
 

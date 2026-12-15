@@ -4,6 +4,7 @@ import main.cli.CliApp;
 import main.cli.ConsoleInput;
 import main.service.AuthService;
 import main.service.LoginAttemptLogger;
+import main.util.AppLogger;
 import main.user.User;
 
 import java.io.BufferedReader;
@@ -22,7 +23,10 @@ public class Main {
             System.out.println("3. Exit");
             int entryChoice = input.readMenuSelection();
             if (entryChoice == 1) {
-                CliApp.createDefault(reader, System.out).runPublicReporter();
+                CliApp app = createAppOrReportStartupFailure(reader);
+                if (app != null) {
+                    app.runPublicReporter();
+                }
                 return;
             }
             if (entryChoice == 3) {
@@ -45,6 +49,8 @@ public class Main {
                         Path.of("data", "users.csv")
                 ).authenticate(username, password);
             } catch (RuntimeException exception) {
+                AppLogger.error("APPLICATION_EXCEPTION",
+                        "Login operation could not be completed", exception);
                 System.out.println("Login could not be completed: "
                         + exception.getMessage());
                 return;
@@ -59,13 +65,28 @@ public class Main {
             LoginAttemptLogger.recordSuccess(user.getUsername());
             System.out.println("Login successful. Welcome, " + user.getUsername()
                     + " (" + user.getRole().getDisplayName() + ").");
-            boolean loggedOut = CliApp.createDefault(
-                    reader,
-                    System.out
-            ).runSession(user.getRole());
+            CliApp app = createAppOrReportStartupFailure(reader);
+            if (app == null) {
+                return;
+            }
+            boolean loggedOut = app.runSession(user);
             if (!loggedOut) {
                 return;
             }
+        }
+    }
+
+    private static CliApp createAppOrReportStartupFailure(
+            BufferedReader reader
+    ) {
+        try {
+            return CliApp.createDefault(reader, System.out);
+        } catch (RuntimeException exception) {
+            AppLogger.error("APPLICATION_STARTUP_FAILED",
+                    "Could not load application data", exception);
+            System.out.println("Startup failed. The application data could not "
+                    + "be loaded: " + exception.getMessage());
+            return null;
         }
     }
 }

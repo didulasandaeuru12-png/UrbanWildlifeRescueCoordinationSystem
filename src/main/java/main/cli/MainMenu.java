@@ -15,6 +15,7 @@ import main.model.RescueTeamMember;
 import main.model.Role;
 import main.model.TeamStatus;
 import main.service.IncidentManager;
+import main.util.AppLogger;
 import main.service.ReportGenerator;
 import main.service.RescueTeamManager;
 import main.service.IncidentValidator;
@@ -128,6 +129,10 @@ public class MainMenu implements Menu {
                      | DuplicateIncidentException | InvalidCsvDataException
                      | FileOperationException exception) {
                 reportMenuError(exception);
+            } catch (RuntimeException exception) {
+                AppLogger.error("APPLICATION_EXCEPTION",
+                        "Unhandled menu operation failure", exception);
+                reportMenuError(exception);
             }
         }
     }
@@ -140,23 +145,28 @@ public class MainMenu implements Menu {
                 case 2: dispatch(2); break;
                 case 3: dispatch(3); break;
                 case 4: assessIncidentPriority(); break;
-                case 5: dispatch(8); break;
-                case 6: dispatch(9); break;
-                case 7: dispatch(10); break;
-                case 8: dispatch(11); break;
-                case 9: logout(); break;
-                case 10: exit(); break;
-                default: invalidRoleSelection(10); break;
+                case 5: dispatch(9); break;
+                case 6: dispatch(10); break;
+                case 7: dispatch(11); break;
+                case 8: logout(); break;
+                case 9: exit(); break;
+                default: invalidRoleSelection(9); break;
             }
         } else if (activeRole == Role.RESCUE_COORDINATOR) {
-            if (selection >= 1 && selection <= 11) {
-                dispatch(selection);
-            } else if (selection == 12) {
-                logout();
-            } else if (selection == 13) {
-                exit();
-            } else {
-                invalidRoleSelection(13);
+            switch (selection) {
+                case 1: dispatch(1); break;
+                case 2: dispatch(2); break;
+                case 3: dispatch(3); break;
+                case 4: dispatch(4); break;
+                case 5: dispatch(5); break;
+                case 6: dispatch(6); break;
+                case 7: dispatch(7); break;
+                case 8: dispatch(9); break;
+                case 9: dispatch(10); break;
+                case 10: dispatch(11); break;
+                case 11: logout(); break;
+                case 12: exit(); break;
+                default: invalidRoleSelection(12); break;
             }
         } else {
             switch (selection) {
@@ -185,6 +195,7 @@ public class MainMenu implements Menu {
 
     // Handles invalid role selection.
     private void invalidRoleSelection(int maximum) {
+        AppLogger.warning("INVALID_INPUT", "Menu selection outside valid range.");
         output.printMessage("Invalid selection. Choose a number from 1 to "
                 + maximum + ".");
     }
@@ -195,6 +206,7 @@ public class MainMenu implements Menu {
 
     // Handles run public reporter.
     public void runPublicReporter() {
+        activeRole = null;
         running = true;
         while (running) {
             output.printPublicReporterMenu();
@@ -206,6 +218,8 @@ public class MainMenu implements Menu {
                     output.printMessage("Goodbye.");
                     running = false;
                 } else {
+                    AppLogger.warning("INVALID_INPUT",
+                            "Public menu selection outside valid range.");
                     output.printMessage("Invalid selection. Choose 1 or 2.");
                 }
             } catch (ConsoleInput.ConsoleReadException exception) {
@@ -217,6 +231,10 @@ public class MainMenu implements Menu {
                      | DuplicateIncidentException | InvalidCsvDataException
                      | FileOperationException exception) {
                 reportMenuError(exception);
+            } catch (RuntimeException exception) {
+                AppLogger.error("APPLICATION_EXCEPTION",
+                        "Unhandled public menu operation failure", exception);
+                reportMenuError(exception);
             }
         }
     }
@@ -226,7 +244,16 @@ public class MainMenu implements Menu {
         running = false;
     }
 
+    //Handles and reports menu errors.
     private void reportMenuError(RuntimeException exception) {
+        if (exception instanceof FileOperationException) {
+            AppLogger.error("FILE_OPERATION_ERROR",
+                    exception.getMessage(), exception);
+        }
+        if (exception instanceof IllegalArgumentException) {
+            AppLogger.warning("INVALID_INPUT",
+                    "An operation failed input validation.");
+        }
         output.printMessage("Error: " + exception.getMessage());
     }
 
@@ -276,6 +303,8 @@ public class MainMenu implements Menu {
                 running = false;
                 break;
             default:
+                AppLogger.warning("INVALID_INPUT",
+                        "Coordinator menu selection outside valid range.");
                 output.printMessage("Invalid selection. Choose a number from 1 to 13.");
         }
     }
@@ -298,22 +327,28 @@ public class MainMenu implements Menu {
             return;
         }
 
-        RescueIncident incident = await(incidentProcessor.processReportAsync(
-                new IncidentProcessor.IncomingReport(
-                        animal,
-                        location,
-                        animalCount,
-                        immediateDanger,
-                        requirements,
-                        contact
-                )
-        ));
+        RescueIncident incident = null;
         try {
+            incident = await(incidentProcessor.processReportAsync(
+                    new IncidentProcessor.IncomingReport(
+                            animal,
+                            location,
+                            animalCount,
+                            immediateDanger,
+                            requirements,
+                            contact
+                    )
+            ));
             fileManager.saveIncident(incident);
-        } catch (IllegalArgumentException | IllegalStateException
-                 | DuplicateIncidentException | InvalidCsvDataException
-                 | FileOperationException exception) {
-            incidentManager.removeIncident(incident.getIncidentId());
+            AppLogger.info("INCIDENT_CREATED",
+                    "Incident ID: " + incident.getIncidentId());
+        } catch (RuntimeException exception) {
+            if (incident != null) {
+                incidentManager.removeIncident(incident.getIncidentId());
+            }
+            AppLogger.error("INCIDENT_CREATION_FAILED",
+                    "Incident: " + (incident == null ? "<not-created>"
+                            : incident.getIncidentId()), exception);
             throw exception;
         }
         output.printMessage("Incident reported successfully.");
@@ -384,7 +419,8 @@ public class MainMenu implements Menu {
     private void viewAssignedIncidents() {
         List<RescueIncident> assignedIncidents = new ArrayList<>();
         for (RescueIncident incident : incidentManager.getAllIncidents()) {
-            if (incident.getAssignedTeam() != null) {
+            if (incident.getAssignedTeam() != null
+                    && canAccessIncident(incident)) {
                 assignedIncidents.add(incident);
             }
         }
@@ -408,7 +444,7 @@ public class MainMenu implements Menu {
 
     //view incident details.
     private void viewIncidentDetails() {
-        List<RescueIncident> incidents = incidentManager.getAllIncidents();
+        List<RescueIncident> incidents = visibleIncidents();
         if (incidents.isEmpty()) {
             output.printMessage("There are no incidents to display.");
             return;
@@ -436,6 +472,8 @@ public class MainMenu implements Menu {
         }
         output.printMessage("Incident details:");
         output.printIncident(incident);
+        AppLogger.info("INCIDENT_VIEWED", "Incident ID: "
+                + incident.getIncidentId());
         if (incident.getAssignedTeam() != null) {
             output.printMessage("Assigned team:");
             output.printTeam(incident.getAssignedTeam());
@@ -554,6 +592,8 @@ public class MainMenu implements Menu {
         while (true) {
             RescueTeam team = readRescueTeamDetails();
             if (!team.validateTeam()) {
+                AppLogger.warning("TEAM_VALIDATION_FAILED",
+                        "Invalid team details submitted for registration.");
                 output.printMessage(
                         "Team details are invalid. Please enter the registration details again."
                 );
@@ -964,6 +1004,7 @@ public class MainMenu implements Menu {
         List<RescueIncident> assignedIncidents = new ArrayList<>();
         for (RescueIncident incident : incidentManager.getAllIncidents()) {
             if (incident.getAssignedTeam() != null
+                    && canAccessIncident(incident)
                     && incident.getStatus() != IncidentStatus.COMPLETED
                     && incident.getStatus() != IncidentStatus.REJECTED) {
                 assignedIncidents.add(incident);
@@ -995,6 +1036,8 @@ public class MainMenu implements Menu {
         IncidentStatus status = readNextIncidentStatus(incident.getStatus());
         IncidentStatus previousStatus = incident.getStatus();
         RescueTeam assignedTeam = incident.getAssignedTeam();
+        List<String> previousEquipmentReservations =
+                incident.getReservedEquipmentIds();
         String previousRejectionReason = incident.getRejectionReason();
         if (!input.readYesNo("Confirm changing status to " + status + "? (Yes/No): ")) {
             output.printMessage("Status update cancelled.");
@@ -1029,7 +1072,8 @@ public class MainMenu implements Menu {
                         previousStatus,
                         assignedTeam,
                         previousTeamWorkload,
-                        previousTeamStatus
+                        previousTeamStatus,
+                        previousEquipmentReservations
                 );
                 incident.setRejectionReason(previousRejectionReason);
                 try {
@@ -1071,7 +1115,7 @@ public class MainMenu implements Menu {
                 "This assigned task has no valid status updates.");
     }
 
-    // generate rescue report.
+    // generate rescue report types.
     private void generateRescueReport() {
         output.printMessage("Choose report type:");
         output.printMessage("1. Daily rescue summary");
@@ -1177,6 +1221,26 @@ public class MainMenu implements Menu {
             }
         }
         return pending;
+    }
+
+    private List<RescueIncident> visibleIncidents() {
+        List<RescueIncident> visible = new ArrayList<>();
+        for (RescueIncident incident : incidentManager.getAllIncidents()) {
+            if (canAccessIncident(incident)) {
+                visible.add(incident);
+            }
+        }
+        return visible;
+    }
+
+    private boolean canAccessIncident(RescueIncident incident) {
+        if (activeRole != Role.RESCUE_TEAM_MEMBER) {
+            return true;
+        }
+        RescueTeam assignedTeam = incident.getAssignedTeam();
+        return assignedTeam != null
+                && incident.getStatus() != IncidentStatus.COMPLETED
+                && incident.getStatus() != IncidentStatus.REJECTED;
     }
 
     //split comma separated.

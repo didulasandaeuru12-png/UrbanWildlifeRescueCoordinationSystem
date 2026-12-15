@@ -11,6 +11,7 @@ import main.model.Reptile;
 import main.service.IncidentManager;
 import main.service.PriorityCalculator;
 import main.service.TeamMatcher;
+import main.util.AppLogger;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -120,7 +121,8 @@ public class IncidentProcessor implements AutoCloseable {
         if (report == null) {
             throw new IllegalArgumentException("Incoming report cannot be null.");
         }
-        return executor.submit(createProcessingTask(report));
+        return executor.submit(trackedTask(
+                "Incident processing", createProcessingTask(report)));
     }
 
     // process reports
@@ -133,12 +135,13 @@ public class IncidentProcessor implements AutoCloseable {
         List<Future<RescueIncident>> futures =
                 new ArrayList<>(reportSnapshot.size());
         for (IncomingReport report : reportSnapshot) {
-            futures.add(executor.submit(createProcessingTask(report)));
+            futures.add(executor.submit(trackedTask(
+                    "Incident processing", createProcessingTask(report))));
         }
         return Collections.unmodifiableList(futures);
     }
 
-    // calculate priorities.
+    // calculate priorities with incident priority types.
     public synchronized List<Future<RescueIncident>> calculatePriorities(
             Collection<RescueIncident> incidents
     ) {
@@ -147,12 +150,13 @@ public class IncidentProcessor implements AutoCloseable {
         List<Future<RescueIncident>> futures =
                 new ArrayList<>(incidentSnapshot.size());
         for (RescueIncident incident : incidentSnapshot) {
-            futures.add(executor.submit(() -> {
+            futures.add(executor.submit(trackedTask(
+                    "Priority calculation | Incident: " + incident.getIncidentId(), () -> {
                 synchronized (incident) {
                     priorityCalculator.calculatePriority(incident);
                     return incident;
                 }
-            }));
+            })));
         }
         return Collections.unmodifiableList(futures);
     }
@@ -181,7 +185,8 @@ public class IncidentProcessor implements AutoCloseable {
         List<Future<TeamSearchResult>> futures =
                 new ArrayList<>(incidentSnapshot.size());
         for (RescueIncident incident : incidentSnapshot) {
-            futures.add(executor.submit(() -> {
+            futures.add(executor.submit(trackedTask(
+                    "Team search | Incident: " + incident.getIncidentId(), () -> {
                 synchronized (incident) {
                     if (incident.getStatus() != IncidentStatus.PENDING_ASSIGNMENT
                             || incident.getAssignedTeam() != null) {
@@ -195,7 +200,7 @@ public class IncidentProcessor implements AutoCloseable {
                             teamMatcher.findSuitableTeams(incident, teamSnapshot)
                     );
                 }
-            }));
+            })));
         }
         return Collections.unmodifiableList(futures);
     }
@@ -263,6 +268,25 @@ public class IncidentProcessor implements AutoCloseable {
             );
             priorityCalculator.calculatePriority(incident);
             return incidentManager.addIncident(incident);
+        };
+    }
+
+    //Logs task execution status
+    private static <T> Callable<T> trackedTask(
+            String description,
+            Callable<T> task
+    ) {
+        return () -> {
+            AppLogger.info("TASK_STARTED", description + " | Thread: "
+                    + Thread.currentThread().getName());
+            try {
+                T result = task.call();
+                AppLogger.info("TASK_COMPLETED", description);
+                return result;
+            } catch (Exception exception) {
+                AppLogger.error("TASK_FAILED", description, exception);
+                throw exception;
+            }
         };
     }
 

@@ -51,7 +51,10 @@ public class AuthService {
                     exception
             );
         }
-        if (lines.isEmpty() || !HEADER.equals(stripBom(lines.get(0)).trim())) {
+        String storedHeader = lines.isEmpty()
+                ? ""
+                : stripBom(lines.get(0)).trim();
+        if (!HEADER.equals(storedHeader)) {
             throw new InvalidCsvDataException(
                     "User CSV must start with: " + HEADER
             );
@@ -69,7 +72,8 @@ public class AuthService {
             String[] fields = line.split(",", -1);
             int lineNumber = index + 1;
             if (fields.length != 4 || fields[0].isBlank()) {
-                throw invalidLine(lineNumber, "expected four non-empty CSV fields");
+                throw invalidLine(lineNumber,
+                        "expected four fields and a non-empty username");
             }
             String storedName = fields[0].trim();
             String normalizedName = storedName.toLowerCase(Locale.ROOT);

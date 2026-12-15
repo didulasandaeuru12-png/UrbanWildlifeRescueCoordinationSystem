@@ -26,8 +26,9 @@ public final class LoginAttemptLogger {
                 ? "<blank>"
                 : username.replaceAll("[\\p{Cntrl}]", "_")
                         .replace("\"", "\\\"");
-        String entry = Instant.now() + " " + result + " username=\""
-                + safeUsername + "\"" + System.lineSeparator();
+        String level = "LOGIN_FAILED".equals(result) ? "WARNING" : "INFO";
+        String entry = Instant.now() + " | " + level + " | " + result
+                + " | Username: " + safeUsername + System.lineSeparator();
         try {
             Files.createDirectories(LOG_FILE.getParent());
             Files.writeString(

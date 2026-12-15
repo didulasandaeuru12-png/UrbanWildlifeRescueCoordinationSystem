@@ -1,5 +1,7 @@
 package main.service;
 
+import main.util.AppLogger;
+
 import main.model.AnimalCondition;
 import main.model.Priority;
 import main.model.RescueIncident;
@@ -26,13 +28,26 @@ public class PriorityCalculator {
 
     public Priority calculatePriority(RescueIncident incident) {
         if (incident == null) {
-            throw new IllegalArgumentException("Incident cannot be null.");
+            IllegalArgumentException exception =
+                    new IllegalArgumentException("Incident cannot be null.");
+            AppLogger.error("PRIORITY_CALCULATION_FAILED",
+                    "Incident: <unknown>", exception);
+            throw exception;
         }
         synchronized (incident) {
-            int score = calculateScore(incident);
-            Priority priority = config.priorityForScore(score);
-            incident.setPriority(priority);
-            return priority;
+            try {
+                int score = calculateScore(incident);
+                Priority priority = config.priorityForScore(score);
+                incident.setPriority(priority);
+                AppLogger.info("PRIORITY_CALCULATED", "Incident: "
+                        + incident.getIncidentId() + " | Priority: " + priority
+                        + " | Score: " + score);
+                return priority;
+            } catch (RuntimeException exception) {
+                AppLogger.error("PRIORITY_CALCULATION_FAILED",
+                        "Incident: " + incident.getIncidentId(), exception);
+                throw exception;
+            }
         }
     }
 

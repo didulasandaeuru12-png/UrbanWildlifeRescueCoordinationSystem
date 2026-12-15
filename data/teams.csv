@@ -1,7 +1,7 @@
 teamId,teamName,supportedAnimalCategories,rescueSkills,equipment,maxSimultaneousIncidents,currentWorkload,status,members
-TEAM-0001,Colombo Bird Rescue,Bird,First Aid;Animal Handling,EQ-001|Transport Crate|Safe animal transport|2,3,1,ASSIGNED,MEM-001|Nimal Perera|Rescue Officer|0779876543
-TEAM-0002,Western Wildlife Response,Mammal;Reptile,Animal Handling;Roadside Rescue,EQ-002|Protective Gloves|Animal handling|6,4,0,AVAILABLE,MEM-002|S. Fernando|Field Responder|0719876543
-TEAM-0003,General Rescue Support,Bird;Mammal;Reptile,First Aid;Animal Handling,,2,1,ASSIGNED,
+TEAM-0001,Colombo Bird Rescue,Bird,First Aid;Animal Handling,EQ-001|Transport Crate|Safe animal transport|2,3,0,AVAILABLE,MEM-001|Nimal Perera|Rescue Officer|0779876543
+TEAM-0002,Western Wildlife Response,Mammal;Reptile,Animal Handling;Roadside Rescue,EQ-002|Protective Gloves|Animal handling|6,4,1,ASSIGNED,MEM-002|S. Fernando|Field Responder|0719876543
+TEAM-0003,General Rescue Support,Bird;Mammal;Reptile,First Aid;Animal Handling,,2,1,ASSIGNED,MEM-003|Demo Wildlife Responder|Rescue Team Member|0770000000
 TEAM-0004,Dehiwala Wildlife Rescue,Mammal;Reptile,Animal Handling;Roadside Rescue,TEAM-004-E1|Safe animal transport|Transport|1;TEAM-004-E2|Protective gloves|Animal handling|1,3,0,AVAILABLE,
 TEAM-0005,Forest Rescue,Mammal;Bird,Wildlife rescue;First aid,TEAM-NEW-E1|Rescue cage|Transport|1,3,0,AVAILABLE,MEM-NEW-01|Sam Perera|Field Rescuer|0771234567
 TEAM-0099,Bird Climbing Rescue,Bird,Climbing,TEAM-0099-E1|Rescue carrier|Safe bird transport|1,3,0,AVAILABLE,

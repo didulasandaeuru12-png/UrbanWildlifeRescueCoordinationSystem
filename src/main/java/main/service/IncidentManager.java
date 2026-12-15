@@ -1,6 +1,9 @@
 package main.service;
 
+import main.util.AppLogger;
+
 import main.exception.DuplicateIncidentException;
+import main.exception.MissingEquipmentException;
 import main.exception.TeamUnavailableException;
 import main.model.Animal;
 import main.model.AnimalCondition;
@@ -70,17 +73,29 @@ public class IncidentManager {
             Priority priority
     ) {
         String normalizedId = validateIncidentId(incidentId);
-        incidentValidator.validateReport(
-                animal,
-                location,
-                animalCount,
-                immediateDanger,
-                specialRequirements,
-                reporterContact,
-                priority
-        );
+        try {
+            incidentValidator.validateReport(
+                    animal,
+                    location,
+                    animalCount,
+                    immediateDanger,
+                    specialRequirements,
+                    reporterContact,
+                    priority
+            );
+        } catch (RuntimeException exception) {
+            AppLogger.warning("INCIDENT_VALIDATION_FAILED",
+                    "Incident: " + normalizedId + " | " + exception.getMessage());
+            AppLogger.error("INCIDENT_CREATION_FAILED",
+                    "Incident: " + normalizedId, exception);
+            throw exception;
+        }
 
         if (incidents.containsKey(normalizedId)) {
+            AppLogger.warning("DUPLICATE_INCIDENT_ID",
+                    "Incident: " + normalizedId);
+            AppLogger.warning("INCIDENT_CREATION_FAILED",
+                    "Incident: " + normalizedId + " | Duplicate ID");
             throw new DuplicateIncidentException(
                     "An incident with ID '" + normalizedId + "' already exists."
             );
@@ -97,7 +112,13 @@ public class IncidentManager {
                 priority
         );
 
-        validateIncident(incident);
+        try {
+            validateIncident(incident);
+        } catch (RuntimeException exception) {
+            AppLogger.error("INCIDENT_CREATION_FAILED",
+                    "Incident: " + normalizedId, exception);
+            throw exception;
+        }
         incidents.put(normalizedId, incident);
         advanceIncidentNumber(normalizedId);
         return incident;
@@ -110,8 +131,16 @@ public class IncidentManager {
 
         synchronized (incident) {
             String normalizedId = validateIncidentId(incident.getIncidentId());
-            validateIncidentReport(incident);
+            try {
+                validateIncidentReport(incident);
+            } catch (RuntimeException exception) {
+                AppLogger.warning("INCIDENT_VALIDATION_FAILED",
+                        "Incident: " + normalizedId + " | " + exception.getMessage());
+                throw exception;
+            }
             if (incidents.containsKey(normalizedId)) {
+                AppLogger.warning("DUPLICATE_INCIDENT_ID",
+                        "Incident: " + normalizedId);
                 throw new DuplicateIncidentException(
                         "An incident with ID '" + normalizedId + "' already exists."
                 );
@@ -248,43 +277,66 @@ public class IncidentManager {
             String incidentId,
             IncidentStatus status
     ) {
-        RescueIncident incident = getIncident(incidentId);
-        synchronized (incident) {
-            IncidentStatus previousStatus = incident.getStatus();
-            RescueTeam assignedTeam = incident.getAssignedTeam();
-            boolean releasesTeam = assignedTeam != null
-                    && previousStatus != IncidentStatus.COMPLETED
-                    && previousStatus != IncidentStatus.REJECTED
-                    && (status == IncidentStatus.COMPLETED
-                    || status == IncidentStatus.REJECTED);
+        try {
+            RescueIncident incident = getIncident(incidentId);
+            synchronized (incident) {
+                IncidentStatus previousStatus = incident.getStatus();
+                RescueTeam assignedTeam = incident.getAssignedTeam();
+                boolean releasesTeam = assignedTeam != null
+                        && previousStatus != IncidentStatus.COMPLETED
+                        && previousStatus != IncidentStatus.REJECTED
+                        && (status == IncidentStatus.COMPLETED
+                        || status == IncidentStatus.REJECTED);
 
-            if (!releasesTeam) {
-                incident.updateStatus(status);
-                validateIncident(incident);
-                return incident;
-            }
-
-            synchronized (assignedTeam) {
-                int previousWorkload = assignedTeam.getCurrentWorkload();
-                main.model.TeamStatus previousTeamStatus =
-                        assignedTeam.getTeamStatus();
-                try {
+                if (!releasesTeam) {
                     incident.updateStatus(status);
-                    if (!assignedTeam.completeIncident()) {
-                        throw new IllegalStateException(
-                                "Assigned team workload is inconsistent for incident '"
-                                        + incidentId + "'."
-                        );
-                    }
                     validateIncident(incident);
+                    AppLogger.info("INCIDENT_STATUS_UPDATED",
+                            "Incident: " + incidentId + " | Status: " + status);
                     return incident;
-                } catch (RuntimeException exception) {
-                    incident.setStatus(previousStatus);
-                    assignedTeam.setCurrentWorkload(previousWorkload);
-                    assignedTeam.setTeamStatus(previousTeamStatus);
-                    throw exception;
+                }
+
+                synchronized (assignedTeam) {
+                    int previousWorkload = assignedTeam.getCurrentWorkload();
+                    main.model.TeamStatus previousTeamStatus =
+                            assignedTeam.getTeamStatus();
+                    List<String> previousReservations =
+                            incident.getReservedEquipmentIds();
+                    boolean equipmentReleased = false;
+                    try {
+                        incident.updateStatus(status);
+                        teamMatcher.releaseReservedEquipment(
+                                assignedTeam, previousReservations);
+                        incident.setReservedEquipmentIds(List.of());
+                        equipmentReleased = true;
+                        if (!assignedTeam.completeIncident()) {
+                            throw new IllegalStateException(
+                                    "Assigned team workload is inconsistent for incident '"
+                                            + incidentId + "'."
+                            );
+                        }
+                        validateIncident(incident);
+                        AppLogger.info("INCIDENT_STATUS_UPDATED",
+                                "Incident: " + incidentId + " | Status: " + status);
+                        return incident;
+                    } catch (RuntimeException exception) {
+                        incident.restoreStatus(previousStatus);
+                        if (equipmentReleased) {
+                            teamMatcher.restoreEquipmentReservations(
+                                    assignedTeam, previousReservations);
+                            incident.setReservedEquipmentIds(previousReservations);
+                        }
+                        assignedTeam.setCurrentWorkload(previousWorkload);
+                        assignedTeam.setTeamStatus(previousTeamStatus);
+                        throw exception;
+                    }
                 }
             }
+        } catch (RuntimeException exception) {
+            AppLogger.warning("INCIDENT_STATUS_UPDATE_FAILED",
+                    "Incident: " + incidentId + " | Status: " + status
+                            + " | Reason: " + exception.getMessage());
+            throw exception;
         }
     }
 
@@ -293,9 +345,11 @@ public class IncidentManager {
             IncidentStatus previousStatus,
             RescueTeam assignedTeam,
             int previousTeamWorkload,
-            main.model.TeamStatus previousTeamStatus
+            main.model.TeamStatus previousTeamStatus,
+            List<String> previousEquipmentReservations
     ) {
         if (previousStatus == null || previousTeamWorkload < 0
+                || previousEquipmentReservations == null
                 || (assignedTeam != null && previousTeamStatus == null)) {
             throw new IllegalArgumentException(
                     "Previous incident and team state must be valid."
@@ -310,13 +364,24 @@ public class IncidentManager {
                 );
             }
             if (assignedTeam == null) {
-                incident.setStatus(previousStatus);
+                incident.restoreStatus(previousStatus);
                 validateIncident(incident);
                 return;
             }
 
             synchronized (assignedTeam) {
-                incident.setStatus(previousStatus);
+                IncidentStatus currentStatus = incident.getStatus();
+                boolean equipmentWasReleased =
+                        (currentStatus == IncidentStatus.COMPLETED
+                                || currentStatus == IncidentStatus.REJECTED)
+                                && previousStatus != IncidentStatus.COMPLETED
+                                && previousStatus != IncidentStatus.REJECTED;
+                incident.restoreStatus(previousStatus);
+                if (equipmentWasReleased) {
+                    teamMatcher.restoreEquipmentReservations(
+                            assignedTeam, previousEquipmentReservations);
+                    incident.setReservedEquipmentIds(previousEquipmentReservations);
+                }
                 assignedTeam.setCurrentWorkload(previousTeamWorkload);
                 assignedTeam.setTeamStatus(previousTeamStatus);
                 validateIncident(incident);
@@ -364,10 +429,18 @@ public class IncidentManager {
             }
 
             synchronized (team) {
-                teamMatcher.validateTeamForIncident(incident, team);
+                try {
+                    teamMatcher.validateTeamForIncident(incident, team);
+                } catch (RuntimeException exception) {
+                    logAssignmentFailure(incidentId, team, exception);
+                    throw exception;
+                }
                 int previousWorkload = team.getCurrentWorkload();
                 main.model.TeamStatus previousTeamStatus = team.getTeamStatus();
+                List<String> reservedEquipmentIds = List.of();
                 try {
+                    reservedEquipmentIds = teamMatcher.reserveRequiredEquipment(
+                            incident, team);
                     if (!team.assignIncident()) {
                         throw new TeamUnavailableException(
                                 "Team '" + team.getTeamId()
@@ -375,18 +448,43 @@ public class IncidentManager {
                         );
                     }
                     incident.assignTeam(team);
+                    incident.setReservedEquipmentIds(reservedEquipmentIds);
                     validateIncident(incident);
+                    AppLogger.info("TEAM_ASSIGNED", "Incident: "
+                            + incidentId + " | Team: " + team.getTeamId());
                     return incident;
                 } catch (RuntimeException exception) {
+                    logAssignmentFailure(incidentId, team, exception);
                     if (team.equals(incident.getAssignedTeam())) {
                         incident.clearAssignedTeam();
                     }
+                    if (!reservedEquipmentIds.isEmpty()) {
+                        teamMatcher.releaseReservedEquipment(
+                                team, reservedEquipmentIds);
+                    }
+                    incident.setReservedEquipmentIds(List.of());
                     team.setCurrentWorkload(previousWorkload);
                     team.setTeamStatus(previousTeamStatus);
                     throw exception;
                 }
             }
         }
+    }
+
+    private static void logAssignmentFailure(
+            String incidentId,
+            RescueTeam team,
+            RuntimeException exception
+    ) {
+        String details = "Incident: " + incidentId + " | Team: "
+                + team.getTeamId() + " | Reason: " + exception.getMessage();
+        if (exception instanceof TeamUnavailableException) {
+            AppLogger.warning("TEAM_UNAVAILABLE", details);
+        }
+        if (exception instanceof MissingEquipmentException) {
+            AppLogger.warning("TEAM_EQUIPMENT_MISMATCH", details);
+        }
+        AppLogger.warning("TEAM_ASSIGNMENT_FAILED", details);
     }
 
     public synchronized RescueIncident unassignTeam(String incidentId) {
@@ -402,7 +500,13 @@ public class IncidentManager {
             synchronized (team) {
                 int previousWorkload = team.getCurrentWorkload();
                 main.model.TeamStatus previousTeamStatus = team.getTeamStatus();
+                List<String> previousReservations =
+                        incident.getReservedEquipmentIds();
+                boolean equipmentReleased = false;
                 try {
+                    teamMatcher.releaseReservedEquipment(team, previousReservations);
+                    incident.setReservedEquipmentIds(List.of());
+                    equipmentReleased = true;
                     incident.clearAssignedTeam();
                     if (!team.completeIncident()) {
                         throw new IllegalStateException(
@@ -413,8 +517,12 @@ public class IncidentManager {
                     validateIncident(incident);
                     return incident;
                 } catch (RuntimeException exception) {
-                    incident.setAssignedTeam(team);
-                    incident.setStatus(IncidentStatus.ASSIGNED);
+                    incident.restoreAssignment(team, IncidentStatus.ASSIGNED);
+                    if (equipmentReleased) {
+                        teamMatcher.restoreEquipmentReservations(
+                                team, previousReservations);
+                        incident.setReservedEquipmentIds(previousReservations);
+                    }
                     team.setCurrentWorkload(previousWorkload);
                     team.setTeamStatus(previousTeamStatus);
                     throw exception;

@@ -1,5 +1,7 @@
 package main.service;
 
+import main.util.AppLogger;
+
 import main.exception.InvalidTeamException;
 import main.model.RescueTeam;
 
@@ -28,17 +30,22 @@ public class RescueTeamManager {
 
     public synchronized RescueTeam registerTeam(RescueTeam team) {
         if (team == null || !team.validateTeam()) {
+            AppLogger.warning("TEAM_VALIDATION_FAILED",
+                    "Cannot register a null or invalid rescue team.");
             throw new InvalidTeamException(
                     "Cannot register a null or invalid rescue team."
             );
         }
         String teamId = team.getTeamId().trim();
         if (teams.containsKey(teamId)) {
+            AppLogger.warning("TEAM_VALIDATION_FAILED",
+                    "Duplicate team ID: " + teamId);
             throw new InvalidTeamException(
                     "A rescue team with ID '" + teamId + "' already exists."
             );
         }
         teams.put(teamId, team);
+        AppLogger.info("TEAM_REGISTERED", "Team ID: " + teamId);
         return team;
     }
 

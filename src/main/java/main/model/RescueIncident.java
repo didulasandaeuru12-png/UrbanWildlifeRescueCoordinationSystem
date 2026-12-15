@@ -2,6 +2,9 @@ package main.model;
 
 import java.util.Objects;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public class RescueIncident {
     private String incidentId;
@@ -14,6 +17,7 @@ public class RescueIncident {
     private Priority priority;
     private IncidentStatus status;
     private RescueTeam assignedTeam;
+    private List<String> reservedEquipmentIds = new ArrayList<>();
     private LocalDate reportedDate = LocalDate.now();
     private String rejectionReason = "";
 
@@ -61,8 +65,9 @@ public class RescueIncident {
         setSpecialRequirements(specialRequirements);
         setReporterContact(reporterContact);
         setPriority(priority);
-        setAssignedTeam(assignedTeam);
-        setStatus(status);
+        this.assignedTeam = assignedTeam;
+        validateStatusShape(status, assignedTeam);
+        this.status = status;
     }
 
     public synchronized boolean validateIncident() {
@@ -93,13 +98,13 @@ public class RescueIncident {
         if (team == null) {
             throw new IllegalArgumentException("Assigned rescue team cannot be null.");
         }
-        if (status == IncidentStatus.COMPLETED || status == IncidentStatus.REJECTED) {
+        if (status != IncidentStatus.PENDING_ASSIGNMENT || assignedTeam != null) {
             throw new IllegalStateException(
-                    "A rescue team cannot be assigned to a completed or rejected incident."
+                    "Only an unassigned pending incident can be assigned a rescue team."
             );
         }
-        setAssignedTeam(team);
-        setStatus(IncidentStatus.ASSIGNED);
+        assignedTeam = team;
+        status = IncidentStatus.ASSIGNED;
     }
 
     public synchronized void clearAssignedTeam() {
@@ -261,7 +266,31 @@ public class RescueIncident {
         return status;
     }
 
-    public synchronized void setStatus(IncidentStatus status) {
+    private synchronized void setStatus(IncidentStatus status) {
+        if (status == null) {
+            throw new IllegalArgumentException("Incident status cannot be null.");
+        }
+        if ((this.status == IncidentStatus.COMPLETED
+                || this.status == IncidentStatus.REJECTED)
+                && status != this.status) {
+            throw new IllegalStateException(
+                    "A completed or rejected incident cannot be reopened."
+            );
+        }
+        validateStatusShape(status, assignedTeam);
+        this.status = status;
+    }
+
+    //Restores a previous status when a coordinated manager operation rolls back.
+    public synchronized void restoreStatus(IncidentStatus status) {
+        validateStatusShape(status, assignedTeam);
+        this.status = status;
+    }
+
+    private static void validateStatusShape(
+            IncidentStatus status,
+            RescueTeam assignedTeam
+    ) {
         if (status == null) {
             throw new IllegalArgumentException("Incident status cannot be null.");
         }
@@ -272,11 +301,50 @@ public class RescueIncident {
                     "Assigned or in-progress incidents require a rescue team."
             );
         }
-        this.status = status;
+        if (status == IncidentStatus.PENDING_ASSIGNMENT
+                && assignedTeam != null) {
+            throw new IllegalArgumentException(
+                    "Pending incidents cannot have an assigned rescue team."
+            );
+        }
     }
 
     public synchronized RescueTeam getAssignedTeam() {
         return assignedTeam;
+    }
+
+    public synchronized List<String> getReservedEquipmentIds() {
+        return Collections.unmodifiableList(
+                new ArrayList<>(reservedEquipmentIds));
+    }
+
+    public synchronized void setReservedEquipmentIds(List<String> equipmentIds) {
+        if (equipmentIds == null) {
+            throw new IllegalArgumentException(
+                    "Reserved equipment IDs cannot be null.");
+        }
+        if (!equipmentIds.isEmpty()
+                && (assignedTeam == null
+                || (status != IncidentStatus.ASSIGNED
+                && status != IncidentStatus.IN_PROGRESS))) {
+            throw new IllegalStateException(
+                    "Equipment can only be reserved for an active assigned incident.");
+        }
+        List<String> copy = new ArrayList<>(equipmentIds.size());
+        for (String equipmentId : equipmentIds) {
+            if (equipmentId == null || equipmentId.trim().isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Reserved equipment IDs cannot be empty.");
+            }
+            String normalizedId = equipmentId.trim();
+            if (normalizedId.contains(";") || normalizedId.contains("\n")
+                    || normalizedId.contains("\r")) {
+                throw new IllegalArgumentException(
+                        "Reserved equipment IDs cannot contain delimiters or line breaks.");
+            }
+            copy.add(normalizedId);
+        }
+        reservedEquipmentIds = copy;
     }
 
     public synchronized LocalDate getReportedDate() {
@@ -309,7 +377,18 @@ public class RescueIncident {
                     "A completed or rejected incident cannot be assigned a rescue team."
             );
         }
+        validateStatusShape(status, assignedTeam);
         this.assignedTeam = assignedTeam;
+    }
+
+    //Restores assignment and status together during a manager rollback.
+    public synchronized void restoreAssignment(
+            RescueTeam assignedTeam,
+            IncidentStatus status
+    ) {
+        validateStatusShape(status, assignedTeam);
+        this.assignedTeam = assignedTeam;
+        this.status = status;
     }
 
     public synchronized String getIncidentSummary() {

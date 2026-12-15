@@ -19,6 +19,7 @@ import main.model.TeamStatus;
 import main.service.IncidentManager;
 import main.service.IncidentValidator;
 import main.service.ReportGenerator;
+import main.util.AppLogger;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -60,8 +61,15 @@ public class FileManager {
             "status",
             "assignedTeamId",
             "reportedDate",
-            "rejectionReason"
+            "rejectionReason",
+            "reservedEquipmentIds"
     );
+    private static final List<String> PRE_RESERVATION_INCIDENT_HEADERS =
+            List.of("incidentId", "animalId", "animalType", "species",
+                    "animalAge", "animalCondition", "location", "animalCount",
+                    "immediateDanger", "specialRequirements", "reporterContact",
+                    "priority", "status", "assignedTeamId", "reportedDate",
+                    "rejectionReason");
     private static final List<String> LEGACY_INCIDENT_HEADERS =
             List.of("incidentId", "animalId", "animalType", "species",
                     "animalAge", "animalCondition", "location", "animalCount",
@@ -116,7 +124,13 @@ public class FileManager {
         ReentrantLock lock = lockFor(normalizedPath);
         lock.lock();
         try {
-            return loadIncidentsLocked(normalizedPath);
+            try {
+                return loadIncidentsLocked(normalizedPath);
+            } catch (RuntimeException exception) {
+                AppLogger.error("CSV_FILE_LOAD_FAILED",
+                        "File: " + normalizedPath, exception);
+                throw exception;
+            }
         } finally {
             lock.unlock();
         }
@@ -178,6 +192,29 @@ public class FileManager {
                 if (fields.size() > 15) {
                     incident.setRejectionReason(fields.get(15));
                 }
+                if (fields.size() > 16 && !fields.get(16).isBlank()) {
+                    if (assignedTeam == null) {
+                        throw invalidRecord(
+                                "reserved equipment requires an assigned team",
+                                lineNumber);
+                    }
+                    List<String> reservedIds = new ArrayList<>();
+                    for (String equipmentId : fields.get(16).split(";", -1)) {
+                        String requiredId = required(
+                                equipmentId, "reserved equipment ID", lineNumber);
+                        boolean belongsToTeam = assignedTeam.getAvailableEquipment()
+                                .stream().anyMatch(item -> item.getEquipmentId()
+                                        .equals(requiredId));
+                        if (!belongsToTeam) {
+                            throw invalidRecord(
+                                    "reserved equipment ID '" + requiredId
+                                            + "' is not registered with assigned team",
+                                    lineNumber);
+                        }
+                        reservedIds.add(requiredId);
+                    }
+                    incident.setReservedEquipmentIds(reservedIds);
+                }
                 incidentValidator.validateReport(
                         incident.getAnimal(),
                         incident.getLocation(),
@@ -191,17 +228,26 @@ public class FileManager {
                     throw invalidRecord("incident contains invalid data", lineNumber);
                 }
             } catch (InvalidCsvDataException exception) {
+                AppLogger.warning("CSV_INVALID_DATA",
+                        "File: " + csvPath + " | " + exception.getMessage());
                 throw exception;
             } catch (RuntimeException exception) {
-                throw invalidRecord(exception.getMessage(), lineNumber, exception);
+                InvalidCsvDataException invalid = invalidRecord(
+                        exception.getMessage(), lineNumber, exception);
+                AppLogger.warning("CSV_INVALID_DATA",
+                        "File: " + csvPath + " | " + invalid.getMessage());
+                throw invalid;
             }
 
             if (incidents.putIfAbsent(incident.getIncidentId(), incident) != null) {
-                throw new DuplicateIncidentException(
+                DuplicateIncidentException duplicate = new DuplicateIncidentException(
                         "Duplicate incident ID '" + incident.getIncidentId()
                                 + "' in " + csvPath + " at line "
                                 + lineNumber + "."
                 );
+                AppLogger.warning("CSV_INVALID_DATA",
+                        "File: " + csvPath + " | " + duplicate.getMessage());
+                throw duplicate;
             }
         }
         return Collections.unmodifiableList(new ArrayList<>(incidents.values()));
@@ -337,7 +383,13 @@ public class FileManager {
         ReentrantLock lock = lockFor(normalizedPath);
         lock.lock();
         try {
-            return loadTeamsLocked(normalizedPath);
+            try {
+                return loadTeamsLocked(normalizedPath);
+            } catch (RuntimeException exception) {
+                AppLogger.error("CSV_FILE_LOAD_FAILED",
+                        "File: " + normalizedPath, exception);
+                throw exception;
+            }
         } finally {
             lock.unlock();
         }
@@ -388,17 +440,26 @@ public class FileManager {
                     throw invalidRecord("team contains invalid data", lineNumber);
                 }
             } catch (InvalidCsvDataException exception) {
+                AppLogger.warning("CSV_INVALID_DATA",
+                        "File: " + csvPath + " | " + exception.getMessage());
                 throw exception;
             } catch (RuntimeException exception) {
-                throw invalidRecord(exception.getMessage(), lineNumber, exception);
+                InvalidCsvDataException invalid = invalidRecord(
+                        exception.getMessage(), lineNumber, exception);
+                AppLogger.warning("CSV_INVALID_DATA",
+                        "File: " + csvPath + " | " + invalid.getMessage());
+                throw invalid;
             }
 
             if (teams.putIfAbsent(team.getTeamId(), team) != null) {
-                throw new InvalidCsvDataException(
+                InvalidCsvDataException invalid = new InvalidCsvDataException(
                         "Duplicate team ID '" + team.getTeamId()
                                 + "' in " + csvPath + " at line "
                                 + lineNumber + "."
                 );
+                AppLogger.warning("CSV_INVALID_DATA",
+                        "File: " + csvPath + " | " + invalid.getMessage());
+                throw invalid;
             }
         }
 
@@ -559,6 +620,7 @@ public class FileManager {
             existing.set(matchIndex, team);
             writeTeamsAtomically(normalizedPath, existing);
             loadedTeams.put(team.getTeamId(), team);
+            AppLogger.info("TEAM_UPDATED", "Team ID: " + team.getTeamId());
         } finally {
             lock.unlock();
         }
@@ -605,6 +667,10 @@ public class FileManager {
                 }
                 rows.add(fields);
             }
+        } catch (InvalidCsvDataException exception) {
+            AppLogger.warning("CSV_INVALID_DATA",
+                    "File: " + csvPath + " | " + exception.getMessage());
+            throw exception;
         } catch (NoSuchFileException exception) {
             throw new FileOperationException(
                     "CSV file not found: " + csvPath, exception);
@@ -614,10 +680,14 @@ public class FileManager {
         }
 
         if (rows.isEmpty()) {
-            throw new InvalidCsvDataException(
+            InvalidCsvDataException invalid = new InvalidCsvDataException(
                     "CSV file is empty and has no header: " + csvPath
             );
+            AppLogger.warning("CSV_INVALID_DATA",
+                    "File: " + csvPath + " | " + invalid.getMessage());
+            throw invalid;
         }
+        AppLogger.info("CSV_FILE_LOADED", "File: " + csvPath);
         return rows;
     }
 
@@ -633,6 +703,8 @@ public class FileManager {
             normalizedHeaders.add(header.trim());
         }
         boolean validHeaders = normalizedHeaders.equals(expectedHeaders)
+                || ("incident".equals(dataType)
+                && normalizedHeaders.equals(PRE_RESERVATION_INCIDENT_HEADERS))
                 || ("incident".equals(dataType)
                 && normalizedHeaders.equals(LEGACY_INCIDENT_HEADERS));
         if (!validHeaders) {
@@ -910,6 +982,8 @@ public class FileManager {
     //validate team for saving.
     private static void validateTeamForSaving(RescueTeam team) {
         if (team == null || !team.validateTeam()) {
+            AppLogger.warning("TEAM_VALIDATION_FAILED",
+                    "Cannot save a null or invalid rescue team.");
             throw new InvalidTeamException(
                     "Cannot save a null or invalid rescue team."
             );
@@ -1011,9 +1085,16 @@ public class FileManager {
                         StandardCopyOption.REPLACE_EXISTING
                 );
             }
+            AppLogger.info("CSV_FILE_SAVED", "File: " + csvPath);
         } catch (IOException exception) {
+            AppLogger.error("CSV_FILE_SAVE_FAILED", "File: " + csvPath,
+                    exception);
             throw new FileOperationException(
                     "Could not write CSV file: " + csvPath, exception);
+        } catch (RuntimeException exception) {
+            AppLogger.error("CSV_FILE_SAVE_FAILED", "File: " + csvPath,
+                    exception);
+            throw exception;
         } finally {
             if (temporaryFile != null) {
                 try {
@@ -1111,7 +1192,8 @@ public class FileManager {
                                 ? ""
                                 : incident.getAssignedTeam().getTeamId(),
                         incident.getReportedDate().toString(),
-                        incident.getRejectionReason()
+                        incident.getRejectionReason(),
+                        String.join(";", incident.getReservedEquipmentIds())
                 );
 
                 return serializeCsvFields(fields);

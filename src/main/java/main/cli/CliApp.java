@@ -5,6 +5,7 @@ import main.io.FileManager;
 import main.model.RescueIncident;
 import main.model.RescueTeam;
 import main.model.Role;
+import main.user.User;
 import main.service.IncidentManager;
 import main.service.PriorityCalculator;
 import main.service.ReportGenerator;
@@ -146,7 +147,27 @@ public class CliApp {
             runMenu(true, null);
             return false;
         }
+        if (role == Role.RESCUE_TEAM_MEMBER) {
+            console.println("Team member login requires an assigned team account.");
+            return false;
+        }
         return runMenu(false, role);
+    }
+
+    public boolean runSession(User user) {
+        if (user == null) {
+            throw new IllegalArgumentException("Authenticated user cannot be null.");
+        }
+        if (user.getRole() == Role.PUBLIC_MEMBER) {
+            runMenu(true, null);
+            return false;
+        }
+        if (user.getRole() == Role.RESCUE_TEAM_MEMBER) {
+            // The coursework uses one shared rescue-team account, so no single
+            // roster entry identifies the person or team using these credentials.
+            return runMenu(false, user.getRole());
+        }
+        return runMenu(false, user.getRole());
     }
 
     // Handles run public reporter.

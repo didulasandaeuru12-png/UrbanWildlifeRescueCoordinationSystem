@@ -1,5 +1,7 @@
 package main.service;
 
+import main.util.AppLogger;
+
 import main.exception.FileOperationException;
 import main.model.IncidentStatus;
 import main.model.Priority;
@@ -248,6 +250,7 @@ public class ReportGenerator {
             } catch (AtomicMoveNotSupportedException exception) {
                 Files.move(temporaryFile, reportPath);
             }
+            AppLogger.info("REPORT_GENERATED", "File: " + reportPath);
             return reportPath;
         } catch (IOException exception) {
             throw new FileOperationException(
@@ -259,7 +262,7 @@ public class ReportGenerator {
                 try {
                     Files.deleteIfExists(temporaryFile);
                 } catch (IOException exception) {
-                    // Cleanup is best-effort after the report was written/moved.
+
                 }
             }
         }
